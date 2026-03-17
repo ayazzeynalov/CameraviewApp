@@ -1,0 +1,39 @@
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.security import get_password_hash
+from app.models.user import User
+from app.services.activity_service import log_event
+from app.services.status_service import ensure_status_rows_for_all_cameras
+
+
+def ensure_snapshot_directory() -> None:
+    settings = get_settings()
+    Path(settings.snapshot_dir).mkdir(parents=True, exist_ok=True)
+
+
+def ensure_default_user(db: Session) -> None:
+    settings = get_settings()
+    existing_user = db.scalar(select(User).where(User.username == settings.default_username))
+    if existing_user:
+        return
+
+    user = User(
+        username=settings.default_username,
+        password_hash=get_password_hash(settings.default_password),
+    )
+    db.add(user)
+    log_event(
+        db,
+        event_type="auth.default_user_seeded",
+        message=f"Default user '{settings.default_username}' created",
+    )
+
+
+def run_startup_tasks(db: Session) -> None:
+    ensure_snapshot_directory()
+    ensure_default_user(db)
+    ensure_status_rows_for_all_cameras(db)

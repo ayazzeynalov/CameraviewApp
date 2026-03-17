@@ -1,0 +1,291 @@
+# Home Camera Monitor (Personal MVP)
+
+A personal, single-user home camera monitoring web app.
+
+This project is designed for one house, a few IP cameras, and local browser access from phone and desktop. It is intentionally simple and practical: no multi-tenant SaaS complexity.
+
+## 1) Project Overview
+
+This MVP lets you:
+- Sign in with username/password
+- Manage cameras (create/read/update/delete)
+- View camera online/offline status
+- Open camera details with stream info, PTZ controls, and snapshots
+- Use it from desktop and mobile browsers
+
+## 2) Architecture Summary
+
+- `Nginx`: single public entrypoint (port 80 by default)
+- `Next.js`: frontend UI
+- `FastAPI`: backend API + auth + camera logic
+- `PostgreSQL`: application data
+- `MediaMTX`: media server for HLS/RTSP paths
+- `Docker Compose`: local orchestration
+
+Request flow:
+- Browser -> Nginx
+- Nginx routes:
+  - `/` -> frontend
+  - `/api/*` -> backend
+  - `/hls/*` -> MediaMTX HLS
+
+## 3) Folder Structure (Summary)
+
+```text
+.
+├─ backend/
+│  ├─ app/
+│  │  ├─ api/
+│  │  ├─ core/
+│  │  ├─ db/
+│  │  ├─ models/
+│  │  ├─ schemas/
+│  │  └─ services/
+│  ├─ Dockerfile
+│  ├─ requirements.txt
+│  └─ .env.example
+├─ frontend/
+│  ├─ app/
+│  ├─ components/
+│  ├─ lib/
+│  ├─ Dockerfile
+│  └─ .env.example
+├─ infra/
+│  ├─ nginx/nginx.conf
+│  └─ mediamtx/mediamtx.yml
+├─ storage/snapshots/
+├─ docker-compose.yml
+├─ .env.example
+└─ README.md
+```
+
+## 4) Required Tools / Prerequisites
+
+Install:
+- Docker Desktop (or Docker Engine + Compose plugin)
+- `docker compose` command available
+
+Optional but useful:
+- Python 3 (for quick secret/key generation commands below)
+
+## 5) Create and Fill `.env` Files
+
+### Root `.env` (required for Docker Compose)
+
+1. Copy example:
+
+```bash
+cp .env.example .env
+```
+
+2. Generate secure values:
+
+```bash
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+3. Put outputs into `.env`:
+- `SECRET_KEY` = output from first command
+- `ONVIF_CREDENTIAL_KEY` = output from second command
+
+4. Set your preferred admin credentials:
+- `DEFAULT_USERNAME`
+- `DEFAULT_PASSWORD`
+
+### Service-level `.env.example` files
+
+- `backend/.env.example`
+- `frontend/.env.example`
+
+These are mainly for running services directly outside Docker. For standard Docker Compose usage, root `.env` is what matters.
+
+## 6) Start with Docker Compose
+
+From project root:
+
+```bash
+docker compose up --build -d
+```
+
+Check status:
+
+```bash
+docker compose ps
+```
+
+Check logs if needed:
+
+```bash
+docker compose logs -f nginx backend frontend postgres mediamtx
+```
+
+Stop stack:
+
+```bash
+docker compose down
+```
+
+## 7) Database Initialization
+
+For this MVP, there is no manual migration step required.
+
+On backend startup, tables are created automatically via SQLAlchemy `Base.metadata.create_all(...)`.
+
+If you want to reset everything (including DB volume):
+
+```bash
+docker compose down -v
+docker compose up --build -d
+```
+
+## 8) Default User Creation
+
+On backend startup, a single default user is created automatically if it does not already exist.
+
+Values come from root `.env`:
+- `DEFAULT_USERNAME`
+- `DEFAULT_PASSWORD`
+
+If the user already exists, startup keeps the existing account unchanged.
+
+## 9) Access the App in Browser
+
+Open:
+- `http://localhost` (or `http://localhost:<NGINX_PORT>` if changed)
+
+Login using `DEFAULT_USERNAME` and `DEFAULT_PASSWORD` from your `.env`.
+
+## 10) Add Your First Camera
+
+1. Login
+2. Go to Dashboard -> **Add Camera**
+3. Fill:
+   - Name
+   - Room
+   - RTSP URL (required on create)
+   - Optional ONVIF fields for PTZ
+4. Save
+
+Notes:
+- The backend intentionally redacts RTSP credentials in API responses.
+- In edit mode, existing RTSP URL is not shown for safety; enter a new RTSP URL only if you want to replace it.
+- Status check currently verifies reachability to the RTSP host/port from backend container.
+
+## 11) What Is Fully Working
+
+- Dockerized stack with Nginx as single web entrypoint
+- JWT login flow (`/api/auth/login`, `/api/auth/me`)
+- Frontend protected routes via middleware
+- Camera CRUD (`/api/cameras/*`)
+- Camera status endpoint + background polling loop
+- Snapshot metadata flow and local snapshot file storage
+- Camera details page with stream info + PTZ/snapshot UI wiring
+- Responsive UI for desktop and mobile browsers
+
+## 12) What Is Still Stubbed (Known MVP Gaps)
+
+- **MediaMTX camera path automation** is stubbed.
+  - Backend returns stream path format `/hls/camera-<id>/index.m3u8`.
+  - Automatic per-camera ingest/pull setup is not implemented yet.
+- **Snapshot capture** is stubbed.
+  - Current backend writes placeholder image content.
+- **ONVIF PTZ commands** are stubbed.
+  - Endpoint wiring exists, but real ONVIF command dispatch is not implemented yet.
+
+## 13) Practical Next Steps (To Make It Fully Usable at Home)
+
+1. Implement real MediaMTX integration
+- On camera create/update, configure MediaMTX path per camera (or use MediaMTX API) so streams are actually available at `/hls/camera-<id>/index.m3u8`.
+
+2. Implement real snapshot capture
+- Use `ffmpeg` (or MediaMTX-compatible method) to grab a frame from each camera stream and save actual images.
+
+3. Implement ONVIF PTZ
+- Replace PTZ stub service with real ONVIF client calls for movement and zoom.
+
+4. Add HTTPS for home access
+- Terminate TLS in Nginx (self-signed for local testing or proper certs if exposed remotely/VPN).
+
+5. Improve operations hygiene
+- Add backups for Postgres + `storage/snapshots`
+- Add snapshot retention policy and cleanup task
+- Add health/alerting (e.g., camera offline notifications)
+
+6. Optional quality improvements
+- Add Alembic migrations for controlled schema evolution
+- Add HLS.js fallback in frontend for better non-Safari playback compatibility
+
+---
+
+## 14) Quick Verification Checklist (After Startup)
+
+Use this after:
+
+```bash
+docker compose up --build -d
+```
+
+1. Verify containers are healthy
+- Run:
+  ```bash
+  docker compose ps
+  ```
+- Confirm `nginx`, `frontend`, `backend`, `postgres`, and `mediamtx` are up.
+- Backend should report healthy status.
+
+2. Verify backend health through Nginx
+- Open `http://localhost/health`
+- Expected response:
+  ```json
+  {"status":"ok"}
+  ```
+
+3. Verify login works
+- Open `http://localhost`
+- Login with `DEFAULT_USERNAME` / `DEFAULT_PASSWORD` from `.env`
+- Expected: redirected to Dashboard
+
+4. Add first camera
+- Click **Add Camera**
+- Fill `Name`, `Room`, `RTSP URL`, optional ONVIF fields, then save
+- Expected: redirected to camera details page
+
+5. Verify camera list + status
+- Go back to Dashboard
+- Confirm camera card appears
+- Click **Refresh**
+- Expected: status badge updates (`ONLINE`, `OFFLINE`, or `UNKNOWN`)
+
+6. Verify camera detail data
+- Open the camera card
+- Confirm details page shows:
+  - Status panel with last checked time
+  - Stream info section
+  - PTZ controls
+  - Snapshot section
+
+7. Verify stream path wiring
+- On camera details page, click **Open stream URL**
+- Expected: URL resolves under `/hls/...`
+- Note: actual video playback depends on real MediaMTX ingest and browser HLS support.
+
+8. Verify snapshot flow
+- Click **Take Snapshot**
+- Expected:
+  - New item appears in snapshot list
+  - File appears in `storage/snapshots/` on host
+
+9. Verify PTZ endpoint wiring
+- Press any PTZ control button
+- Expected: you get a response message (currently stub behavior until ONVIF implementation is added)
+
+10. Verify persistence across restart
+- Restart stack:
+  ```bash
+  docker compose down
+  docker compose up -d
+  ```
+- Expected:
+  - Cameras still exist (Postgres volume persisted)
+  - Snapshot files remain in `storage/snapshots/`
