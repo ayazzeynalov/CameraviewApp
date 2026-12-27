@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mediamtx
+  namespace: cameraview
+spec:
+  # One replica: the paths live in memory, and each camera should see one connection.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: mediamtx }
+  template:
+    metadata:
+      labels: { app: mediamtx }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: mediamtx
+          image: bluenviron/mediamtx:1.23.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: hls, containerPort: 8888 }
+            - { name: rtsp, containerPort: 8554 }
+            - { name: api, containerPort: 9997 }
+          env:
+            - name: MTX_AUTHINTERNALUSERS_1_PASS
+              valueFrom:
+                secretKeyRef: { name: backend, key: MEDIA_API_PASSWORD }
+          readinessProbe:
+            tcpSocket: { port: hls }
+          livenessProbe:
+            tcpSocket: { port: hls }
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
+          resources:
+            requests: { cpu: 50m, memory: 48Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: config, mountPath: /mediamtx.yml, subPath: mediamtx.yml, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: mediamtx }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mediamtx
+  namespace: cameraview
+spec:
+  selector: { app: mediamtx }
+  ports:
+    - { name: hls, port: 8888 }
+    - { name: rtsp, port: 8554 }
+    - { name: api, port: 9997 }

@@ -20,3 +20,32 @@ spec:
               service:
                 name: frontend
                 port: { number: 3000 }
+---
+# Video has its own ingress, because every request has to pass the login check first.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cameraview-video
+  namespace: cameraview
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: cameraview-login-check@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /hls
+            pathType: Prefix
+            backend:
+              service:
+                name: mediamtx
+                port: { number: 8888 }
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: login-check
+  namespace: cameraview
+spec:
+  forwardAuth:
+    address: http://backend.cameraview.svc.cluster.local:8000/api/auth/check
