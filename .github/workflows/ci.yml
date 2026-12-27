@@ -135,8 +135,9 @@ jobs:
       - name: Deploy application
         run: |
           kubectl apply -f k8s/
-          kubectl -n cameraview rollout status deployment/backend --timeout=180s
-          kubectl -n cameraview rollout status deployment/frontend --timeout=180s
+          for name in backend frontend status-worker; do
+            kubectl -n cameraview rollout status "deployment/$name" --timeout=180s
+          done
 
       - name: Smoke test
         run: |
@@ -144,14 +145,16 @@ jobs:
           echo "::add-mask::$ADMIN_PASSWORD"
           export ADMIN_PASSWORD
           scripts/smoke-test.sh http://localhost:8080
+          scripts/test-status-worker.sh http://localhost:8080
 
       - name: Show cluster state
         if: failure()
         run: |
           kubectl -n cameraview get pods,svc,ingress,pvc -o wide || true
           kubectl -n cameraview get events --sort-by=.lastTimestamp || true
-          kubectl -n cameraview logs deployment/backend --tail=100 || true
-          kubectl -n cameraview logs deployment/frontend --tail=100 || true
+          for name in backend frontend status-worker; do
+            kubectl -n cameraview logs "deployment/$name" --tail=100 || true
+          done
 
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

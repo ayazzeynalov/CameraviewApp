@@ -1,14 +1,12 @@
+# The API. It only answers requests, so it can run in several replicas.
+# Camera polling runs separately, see status-worker.yaml.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: backend
   namespace: cameraview
 spec:
-  # One replica: every backend process also polls the cameras in the background
-  # (poll_camera_status_loop), so a second one would do all of that work twice.
-  replicas: 1
-  strategy:
-    type: Recreate
+  replicas: 2
   selector:
     matchLabels: { app: backend }
   template:
@@ -18,14 +16,19 @@ spec:
       # Without this, the "postgres" service injects POSTGRES_PORT=tcp://...,
       # and the backend fails at startup because it expects a number there.
       enableServiceLinks: false
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
         fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
       containers:
         - name: backend
           image: cameraview-backend:dev
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
           ports:
             - containerPort: 8000
           envFrom:
@@ -33,20 +36,43 @@ spec:
           env:
             - { name: POSTGRES_SERVER, value: postgres }
             - { name: CORS_ORIGINS, value: "http://localhost:8080" }
+            - { name: CAMERA_STATUS_POLLING_ENABLED, value: "false" }
+          # Gives a slow start up to 60 seconds before the other probes begin.
+          startupProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
           readinessProbe:
             httpGet: { path: /health, port: 8000 }
+            timeoutSeconds: 3
+          # Patient on purpose: on a busy node, a strict liveness probe restarts
+          # healthy pods, and the restarts add even more load.
           livenessProbe:
             httpGet: { path: /health, port: 8000 }
-            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
           resources:
             requests: { cpu: 100m, memory: 128Mi }
             limits: { memory: 384Mi }
           volumeMounts:
             - { name: snapshots, mountPath: /app/storage/snapshots }
       volumes:
-        # Snapshots do not survive the pod. Cameras and users live in PostgreSQL.
         - name: snapshots
-          emptyDir: {}
+          persistentVolumeClaim: { claimName: snapshots }
+---
+# Shared by all replicas. ReadWriteOnce means one node, not one pod: k3d keeps the
+# volume on a single node, and Kubernetes places every backend pod there.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: snapshots
+  namespace: cameraview
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: { storage: 1Gi }
 ---
 apiVersion: v1
 kind: Service

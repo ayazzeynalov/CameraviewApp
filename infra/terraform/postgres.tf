@@ -50,7 +50,8 @@ resource "kubernetes_stateful_set_v1" "postgres" {
         labels = local.postgres_labels
       }
       spec {
-        enable_service_links = false
+        enable_service_links            = false
+        automount_service_account_token = false
 
         # 70 is the postgres user in the Alpine image.
         security_context {
@@ -92,14 +93,17 @@ resource "kubernetes_stateful_set_v1" "postgres" {
             exec {
               command = ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "camera_monitor"]
             }
-            period_seconds = 5
+            period_seconds  = 5
+            timeout_seconds = 3
           }
           liveness_probe {
             exec {
               command = ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "camera_monitor"]
             }
             initial_delay_seconds = 30
-            period_seconds        = 10
+            period_seconds        = 15
+            timeout_seconds       = 5
+            failure_threshold     = 4
           }
 
           resources {

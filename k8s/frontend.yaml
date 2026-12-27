@@ -12,22 +12,35 @@ spec:
       labels: { app: frontend }
     spec:
       enableServiceLinks: false
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         # The image says "USER node". Kubernetes cannot tell from a name that the
         # user is not root, so the numeric UID of "node" is required here.
         runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
       containers:
         - name: frontend
           image: cameraview-frontend:dev
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
           ports:
             - containerPort: 3000
+          startupProbe:
+            httpGet: { path: /login, port: 3000 }
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
           readinessProbe:
             httpGet: { path: /login, port: 3000 }
+            timeoutSeconds: 3
           livenessProbe:
             httpGet: { path: /login, port: 3000 }
-            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
           resources:
             requests: { cpu: 50m, memory: 128Mi }
             limits: { memory: 256Mi }
