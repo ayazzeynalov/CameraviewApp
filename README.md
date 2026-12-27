@@ -186,28 +186,25 @@ Notes:
 - Snapshot capture with `ffmpeg` and local snapshot file storage
 - Live video in every current browser: the backend adds each camera to MediaMTX, and the player reconnects on its own
 - Video only for signed-in users: the proxy checks the login on every request
-- Camera details page with stream info + PTZ/snapshot UI wiring
+- Pan, tilt and zoom over ONVIF
+- Camera details page with live video, controls and snapshots
 - Responsive UI for desktop and mobile browsers
 
-## 12) What Is Still Stubbed (Known MVP Gaps)
+## 12) Known Limits
 
-- **ONVIF PTZ commands** are stubbed.
-  - Endpoint wiring exists, but real ONVIF command dispatch is not implemented yet.
+- **ONVIF** works over plain HTTP with the WS-Security login. It was tested with the virtual camera and compared with an established ONVIF library, but not with a physical camera yet.
 
 ## 13) Practical Next Steps (To Make It Fully Usable at Home)
 
-1. Implement ONVIF PTZ
-- Replace PTZ stub service with real ONVIF client calls for movement and zoom.
-
-2. Add HTTPS for home access
+1. Add HTTPS for home access
 - Terminate TLS in Nginx (self-signed for local testing or proper certs if exposed remotely/VPN).
 
-3. Improve operations hygiene
+2. Improve operations hygiene
 - Add backups for Postgres + `storage/snapshots`
 - Add snapshot retention policy and cleanup task
 - Add health/alerting (e.g., camera offline notifications)
 
-4. Optional quality improvements
+3. Optional quality improvements
 - Add Alembic migrations for controlled schema evolution
 
 ---
@@ -269,9 +266,9 @@ docker compose up --build -d
   - New item appears in snapshot list
   - File appears in `storage/snapshots/` on host
 
-9. Verify PTZ endpoint wiring
-- Press any PTZ control button
-- Expected: you get a response message (currently stub behavior until ONVIF implementation is added)
+9. Verify pan, tilt and zoom
+- Press a direction. The picture moves a little, and a message confirms it.
+- The virtual camera supports this too: ONVIF host `demo-camera`, port `8000`, user `camera`, password `demo`.
 
 10. Verify persistence across restart
 - Restart stack:
@@ -322,6 +319,7 @@ scripts/smoke-test.sh          # ingress, login, database
 scripts/test-status-worker.sh  # background camera checks
 scripts/add-demo-camera.sh     # adds the virtual camera to the dashboard
 scripts/test-video.sh          # video, with and without a login
+scripts/test-ptz.sh            # moves the virtual camera
 ```
 
 After rebuilding an image under the same tag, import it again and run `kubectl -n cameraview rollout restart deployment`.

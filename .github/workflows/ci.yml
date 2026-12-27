@@ -158,6 +158,7 @@ jobs:
           scripts/test-status-worker.sh http://localhost:8080
           scripts/add-demo-camera.sh http://localhost:8080
           scripts/test-video.sh http://localhost:8080
+          scripts/test-ptz.sh http://localhost:8080
           scripts/test-monitoring.sh
 
       - name: Show cluster state
