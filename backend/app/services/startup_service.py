@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.security import get_password_hash
-from app.db.base import Base
+from app.db.migrations import migrate
 from app.db.session import engine
 from app.models.user import User
 from app.services.activity_service import log_event
@@ -45,14 +45,14 @@ def run_startup_tasks(db: Session) -> None:
 
 
 def initialize_database() -> None:
-    """Create the tables and the default user. Safe to run in several processes at once."""
+    """Create or update the tables and the default user. Safe to run in several processes at once."""
     with engine.begin() as connection:
         # Held until the transaction ends. Without it, processes that start together
         # on an empty database would all try to create the same tables and user.
         if connection.dialect.name == "postgresql":
             connection.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": STARTUP_LOCK_ID})
 
-        Base.metadata.create_all(bind=connection)
+        migrate(connection)
         with Session(bind=connection) as db:
             run_startup_tasks(db)
             db.commit()
