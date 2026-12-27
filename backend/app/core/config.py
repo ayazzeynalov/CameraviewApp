@@ -18,7 +18,8 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Home Camera Monitor"
-    environment: str = "development"
+    # "development" turns on the interactive API documentation.
+    environment: str = "production"
     api_v1_prefix: str = "/api"
 
     secret_key: str = Field(..., alias="SECRET_KEY")

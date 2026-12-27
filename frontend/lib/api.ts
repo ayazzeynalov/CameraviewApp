@@ -12,6 +12,18 @@ import type {
   User
 } from "@/lib/types";
 
+const FIELD_LABELS: Record<string, string> = {
+  name: "Camera name",
+  room: "Room",
+  rtsp_url: "Source URL",
+  onvif_host: "ONVIF host",
+  onvif_port: "ONVIF port",
+  onvif_username: "ONVIF username",
+  onvif_password: "ONVIF password",
+  username: "Username",
+  password: "Password"
+};
+
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "/api";
 
 export class ApiError extends Error {
@@ -47,6 +59,18 @@ async function parseResponse<T>(response: Response): Promise<T> {
   return (await response.text()) as T;
 }
 
+// Invalid input is answered with a list that names the fields.
+type ErrorBody = {
+  detail?: string | { loc: (string | number)[]; msg: string }[];
+};
+
+function describeError({ detail }: ErrorBody): string | undefined {
+  if (!Array.isArray(detail)) {
+    return detail;
+  }
+  return detail.map(({ loc, msg }) => `${FIELD_LABELS[loc[loc.length - 1]] || "Input"}: ${msg}`).join(". ");
+}
+
 type RequestOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
 };
@@ -69,16 +93,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     cache: "no-store"
   });
 
-  const parsed = await parseResponse<{ detail?: string } | string | T>(response);
+  const parsed = await parseResponse<ErrorBody | string | T>(response);
 
   if (!response.ok) {
-    const fallback = `Request failed (${response.status})`;
-    const message =
-      typeof parsed === "string"
-        ? parsed || fallback
-        : (parsed as { detail?: string }).detail || fallback;
-
-    throw new ApiError(message, response.status);
+    const message = typeof parsed === "string" ? parsed : describeError(parsed as ErrorBody);
+    throw new ApiError(message || `Request failed (${response.status})`, response.status);
   }
 
   return parsed as T;

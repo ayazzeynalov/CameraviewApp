@@ -1,6 +1,7 @@
 import pytest
 from sqlalchemy import select
 
+from app.api.routes import cameras
 from app.models.camera import Camera
 from app.models.snapshot import Snapshot
 from app.services import source_service
@@ -131,8 +132,6 @@ def test_every_route_needs_a_login(client):
 
 
 def test_snapshot_outside_the_directory_is_not_served(api, camera_id, db, tmp_path, monkeypatch):
-    from app.api.routes import cameras
-
     root = tmp_path / "snapshots"
     root.mkdir()
     secret = tmp_path / "secret.txt"
