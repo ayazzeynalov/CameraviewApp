@@ -31,6 +31,7 @@ spec:
             - { name: hls, containerPort: 8888 }
             - { name: rtsp, containerPort: 8554 }
             - { name: api, containerPort: 9997 }
+            - { name: metrics, containerPort: 9998 }
           env:
             - name: MTX_AUTHINTERNALUSERS_1_PASS
               valueFrom:
@@ -62,3 +63,4 @@ spec:
     - { name: hls, port: 8888 }
     - { name: rtsp, port: 8554 }
     - { name: api, port: 9997 }
+    - { name: metrics, port: 9998 }

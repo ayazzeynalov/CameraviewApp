@@ -29,6 +29,7 @@ resource "random_password" "media" {
 
 resource "random_password" "jwt" { length = 48 }
 resource "random_password" "admin" { length = 20 }
+resource "random_password" "grafana" { length = 20 }
 resource "random_id" "fernet" { byte_length = 32 }
 
 resource "kubernetes_secret_v1" "backend" {
@@ -43,5 +44,15 @@ resource "kubernetes_secret_v1" "backend" {
     MEDIA_API_PASSWORD = random_password.media.result
     # Fernet needs padded base64, and b64_url leaves the padding out.
     ONVIF_CREDENTIAL_KEY = "${random_id.fernet.b64_url}="
+  }
+}
+
+resource "kubernetes_secret_v1" "grafana" {
+  metadata {
+    name      = "grafana"
+    namespace = kubernetes_namespace_v1.app.metadata[0].name
+  }
+  data = {
+    ADMIN_PASSWORD = random_password.grafana.result
   }
 }

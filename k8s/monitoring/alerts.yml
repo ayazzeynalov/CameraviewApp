@@ -1,0 +1,40 @@
+groups:
+  - name: cameraview
+    rules:
+      - alert: CameraOffline
+        expr: cameraview_camera_up == 0
+        # Longer than a camera needs to restart.
+        for: 3m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.camera }} is offline"
+
+      # Without this one, a dead worker would look like "all cameras are fine".
+      - alert: CameraChecksStopped
+        expr: time() - cameraview_last_camera_check_timestamp_seconds > 180 or absent(cameraview_last_camera_check_timestamp_seconds)
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "The cameras are not being checked any more"
+
+      - alert: ManyFailedLogins
+        expr: sum(increase(cameraview_http_requests_total{route="/auth/login", status=~"401|429"}[5m])) > 10
+        labels: { severity: warning }
+        annotations:
+          summary: "More than 10 failed logins within 5 minutes"
+
+      - alert: ApiErrors
+        expr: |
+          sum(rate(cameraview_http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(cameraview_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "More than 5% of the API requests fail"
+
+      - alert: TargetDown
+        expr: up == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.job }} does not answer"
