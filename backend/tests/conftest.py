@@ -24,6 +24,7 @@ from app.core import passwords  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services import source_service  # noqa: E402
 from app.services.startup_service import ensure_default_user  # noqa: E402
 
 
@@ -66,3 +67,12 @@ def client(session_factory):
     # Without "with", TestClient skips lifespan: no PostgreSQL and no camera polling.
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def loopback_allowed(monkeypatch):
+    """For tests with a simulated camera on 127.0.0.1, which is blocked otherwise."""
+    really_blocked = source_service.is_blocked_ip
+    monkeypatch.setattr(
+        source_service, "is_blocked_ip", lambda ip: ip != "127.0.0.1" and really_blocked(ip)
+    )

@@ -1,9 +1,6 @@
 import asyncio
 import logging
-import socket
 from datetime import datetime, timezone
-from urllib.parse import urlparse
-from urllib.request import Request, urlopen
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -13,11 +10,15 @@ from app.db.session import SessionLocal
 from app.models.camera import Camera
 from app.models.camera_status import CameraStatus
 from app.services.activity_service import log_event
+from app.services.hls_check_service import is_hls_reachable
 from app.services.media_service import try_sync_media_paths
 from app.services.source_service import (
-    SOURCE_TYPE_HLS,
     SOURCE_TYPE_RTSP,
+    SOURCE_TYPE_UNKNOWN,
+    BlockedAddressError,
+    connect_to_camera,
     detect_source_type,
+    split_source_url,
 )
 
 
@@ -41,49 +42,12 @@ def _truncate_details(details: str | None, *, limit: int = 255) -> str | None:
     return f"{clean[:limit - 3]}..."
 
 
-def _is_rtsp_reachable(rtsp_url: str, timeout_seconds: float = 2.0) -> tuple[bool, str | None]:
-    parsed = urlparse(rtsp_url)
-    host = parsed.hostname
-    port = parsed.port or 554
-
-    if not host:
-        return False, "Invalid RTSP URL"
-
+def _is_rtsp_reachable(host: str, port: int, timeout_seconds: float = 2.0) -> tuple[bool, str]:
     try:
-        with socket.create_connection((host, port), timeout=timeout_seconds):
+        with connect_to_camera(host, port, timeout_seconds):
             return True, f"RTSP reachable at {host}:{port}"
     except OSError as exc:
         return False, f"RTSP unreachable at {host}:{port} ({exc})"
-
-
-def _is_hls_reachable(hls_url: str, timeout_seconds: float = 4.0) -> tuple[bool, str | None]:
-    parsed = urlparse(hls_url)
-    if parsed.scheme not in {"http", "https"}:
-        return False, "Invalid HLS URL scheme"
-    if not parsed.netloc:
-        return False, "Invalid HLS URL host"
-
-    try:
-        head_request = Request(hls_url, method="HEAD")
-        with urlopen(head_request, timeout=timeout_seconds) as response:
-            status_code = response.status
-    except Exception:
-        try:
-            # Some HLS servers reject HEAD requests.
-            get_request = Request(
-                hls_url,
-                method="GET",
-                headers={"Range": "bytes=0-1024"},
-            )
-            with urlopen(get_request, timeout=timeout_seconds) as response:
-                status_code = response.status
-        except Exception as exc:
-            return False, f"HLS endpoint unreachable ({exc})"
-
-    if 200 <= status_code < 400:
-        return True, f"HLS endpoint reachable (HTTP {status_code})"
-
-    return False, f"HLS endpoint returned HTTP {status_code}"
 
 
 def get_or_create_status(db: Session, camera_id: int) -> CameraStatus:
@@ -107,18 +71,22 @@ def _determine_camera_status(camera: Camera) -> tuple[str, str]:
         return STATUS_INACTIVE, "Camera is inactive"
 
     source_type = detect_source_type(camera.rtsp_url)
-    if source_type == SOURCE_TYPE_RTSP:
-        reachable, details = _is_rtsp_reachable(camera.rtsp_url)
-        return STATUS_ONLINE if reachable else STATUS_OFFLINE, details or "RTSP status unknown"
+    if source_type == SOURCE_TYPE_UNKNOWN:
+        return (
+            STATUS_ERROR,
+            "Unsupported source URL. Use rtsp://... or http(s)://...m3u8",
+        )
 
-    if source_type == SOURCE_TYPE_HLS:
-        reachable, details = _is_hls_reachable(camera.rtsp_url)
-        return STATUS_ONLINE if reachable else STATUS_OFFLINE, details or "HLS status unknown"
+    try:
+        if source_type == SOURCE_TYPE_RTSP:
+            _, host, port = split_source_url(camera.rtsp_url)
+            reachable, details = _is_rtsp_reachable(host, port)
+        else:
+            reachable, details = is_hls_reachable(camera.rtsp_url)
+    except BlockedAddressError:
+        return STATUS_ERROR, "The host name leads to an address that is not allowed"
 
-    return (
-        STATUS_ERROR,
-        "Unsupported source URL. Use rtsp://... or http(s)://...m3u8",
-    )
+    return STATUS_ONLINE if reachable else STATUS_OFFLINE, details
 
 
 def refresh_camera_status(db: Session, camera: Camera, *, emit_events: bool = True) -> CameraStatus:

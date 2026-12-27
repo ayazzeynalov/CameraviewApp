@@ -1,6 +1,5 @@
 import mimetypes
 from pathlib import Path
-from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import FileResponse
@@ -33,7 +32,13 @@ from app.services.snapshot_service import (
     list_snapshots,
     take_snapshot,
 )
-from app.services.source_service import detect_source_type
+from app.services.source_service import (
+    BlockedAddressError,
+    detect_source_type,
+    redact_source_url,
+    resolve_camera_host,
+    split_source_url,
+)
 from app.services.status_service import get_or_create_status, refresh_camera_status
 from app.services.stream_service import build_stream_info
 
@@ -55,18 +60,19 @@ def _get_camera_or_404(db: Session, camera_id: int) -> Camera:
     return camera
 
 
-def _redact_source_url(source_url: str) -> str:
-    parsed = urlsplit(source_url)
-    netloc_without_userinfo = parsed.netloc.rsplit("@", 1)[-1]
-    return urlunsplit(
-        (
-            parsed.scheme,
-            netloc_without_userinfo,
-            parsed.path,
-            "",
-            "",
-        )
-    )
+def _refuse_blocked_host(source_url: str) -> None:
+    """A harmless name can lead to a blocked address, and only DNS can tell."""
+    _, host, port = split_source_url(source_url)
+    try:
+        resolve_camera_host(host, port)
+    except BlockedAddressError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Camera address: {exc}",
+        ) from None
+    except OSError:
+        # Unknown for now. The camera may be off, and every connection checks again.
+        pass
 
 
 def _to_status_summary(status_obj: CameraStatus | None) -> CameraStatusSummary | None:
@@ -87,7 +93,7 @@ def _to_camera_read(camera: Camera, status_obj: CameraStatus | None = None) -> C
         id=camera.id,
         name=camera.name,
         room=camera.room,
-        rtsp_url=_redact_source_url(camera.rtsp_url),
+        rtsp_url=redact_source_url(camera.rtsp_url),
         onvif_host=camera.onvif_host,
         onvif_port=camera.onvif_port,
         has_onvif_credentials=has_onvif_credentials,
@@ -175,6 +181,7 @@ def create_camera(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> CameraRead:
+    _refuse_blocked_host(payload.rtsp_url)
     camera_data = payload.model_dump(exclude={"onvif_password"})
     encrypted_onvif_password = (
         encrypt_value(payload.onvif_password) if payload.onvif_password else None
@@ -224,6 +231,8 @@ def update_camera(
     camera = _get_camera_or_404(db=db, camera_id=camera_id)
     status_obj = get_or_create_status(db=db, camera_id=camera_id)
     update_data = payload.model_dump(exclude_unset=True)
+    if "rtsp_url" in update_data:
+        _refuse_blocked_host(update_data["rtsp_url"])
 
     if "onvif_password" in update_data:
         onvif_password = update_data.pop("onvif_password")
