@@ -26,7 +26,7 @@ from app.services.startup_service import ensure_default_user  # noqa: E402
 
 
 @pytest.fixture
-def client():
+def session_factory():
     # StaticPool keeps one connection, otherwise each one gets its own empty database.
     engine = create_engine(
         "sqlite://",
@@ -34,12 +34,24 @@ def client():
         poolclass=StaticPool,
     )
     Base.metadata.create_all(engine)
-    session_factory = sessionmaker(bind=engine, autoflush=False)
+    factory = sessionmaker(bind=engine, autoflush=False)
 
-    with session_factory() as db:
+    with factory() as db:
         ensure_default_user(db)
         db.commit()
 
+    yield factory
+    engine.dispose()
+
+
+@pytest.fixture
+def db(session_factory):
+    with session_factory() as session:
+        yield session
+
+
+@pytest.fixture
+def client(session_factory):
     def override_get_db():
         with session_factory() as db:
             yield db
@@ -48,4 +60,3 @@ def client():
     # Without "with", TestClient skips lifespan: no PostgreSQL and no camera polling.
     yield TestClient(app)
     app.dependency_overrides.clear()
-    engine.dispose()
