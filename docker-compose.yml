@@ -80,7 +80,7 @@ services:
     restart: unless-stopped
 
   mediamtx:
-    image: bluenviron/mediamtx:latest
+    image: bluenviron/mediamtx:1.23.0
     volumes:
       - ./infra/mediamtx/mediamtx.yml:/mediamtx.yml:ro
     expose:

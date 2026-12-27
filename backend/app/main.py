@@ -6,9 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.core.config import get_settings
-from app.db.base import Base
-from app.db.session import SessionLocal, engine
-from app.services.startup_service import run_startup_tasks
+from app.services.startup_service import initialize_database
 from app.services.status_service import poll_camera_status_loop
 
 settings = get_settings()
@@ -16,11 +14,11 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    initialize_database()
 
-    with SessionLocal() as db:
-        run_startup_tasks(db)
-        db.commit()
+    if not settings.camera_status_polling_enabled:
+        yield
+        return
 
     status_poll_task = asyncio.create_task(poll_camera_status_loop())
 

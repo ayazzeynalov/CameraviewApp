@@ -26,6 +26,16 @@ venv/
 .vscode/
 .idea/
 
+# Camera snapshots are private
+storage/snapshots/*
+!storage/snapshots/.gitkeep
+
+# Terraform: state contains secrets in plain text. Commit .terraform.lock.hcl.
+.terraform/
+*.tfstate*
+*.tfplan
+*.tfvars
+
 # Node artifacts (for upcoming frontend phase)
 node_modules/
 .next/

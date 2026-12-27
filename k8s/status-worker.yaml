@@ -1,0 +1,39 @@
+# Checks the cameras in the background. Same image as the API, different command.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: status-worker
+  namespace: cameraview
+spec:
+  # Exactly one: a second copy would check every camera twice. Recreate stops the
+  # old pod before the new one starts, so they do not overlap during an update.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: status-worker }
+  template:
+    metadata:
+      labels: { app: status-worker }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: status-worker
+          image: cameraview-backend:dev
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "app.worker"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          envFrom:
+            - secretRef: { name: backend }
+          env:
+            - { name: POSTGRES_SERVER, value: postgres }
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { memory: 192Mi }

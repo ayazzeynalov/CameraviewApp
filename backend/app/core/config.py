@@ -12,6 +12,8 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
+        # Otherwise an error about one setting prints the others, secrets included.
+        hide_input_in_errors=True,
     )
 
     app_name: str = "Home Camera Monitor"
@@ -36,6 +38,8 @@ class Settings(BaseSettings):
     snapshot_dir: str = "/app/storage/snapshots"
     media_hls_base_url: str = "/hls"
     camera_status_check_interval_seconds: int = 30
+    # Turn off where app.worker does the polling, so that the API can be scaled.
+    camera_status_polling_enabled: bool = True
 
     onvif_credential_key: str = Field(..., alias="ONVIF_CREDENTIAL_KEY")
 

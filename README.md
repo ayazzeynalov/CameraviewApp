@@ -179,7 +179,7 @@ Notes:
 - Frontend protected routes via middleware
 - Camera CRUD (`/api/cameras/*`)
 - Camera status endpoint + background polling loop
-- Snapshot metadata flow and local snapshot file storage
+- Snapshot capture with `ffmpeg` and local snapshot file storage
 - Camera details page with stream info + PTZ/snapshot UI wiring
 - Responsive UI for desktop and mobile browsers
 
@@ -188,8 +188,6 @@ Notes:
 - **MediaMTX camera path automation** is stubbed.
   - Backend returns stream path format `/hls/camera-<id>/index.m3u8`.
   - Automatic per-camera ingest/pull setup is not implemented yet.
-- **Snapshot capture** is stubbed.
-  - Current backend writes placeholder image content.
 - **ONVIF PTZ commands** are stubbed.
   - Endpoint wiring exists, but real ONVIF command dispatch is not implemented yet.
 
@@ -198,21 +196,18 @@ Notes:
 1. Implement real MediaMTX integration
 - On camera create/update, configure MediaMTX path per camera (or use MediaMTX API) so streams are actually available at `/hls/camera-<id>/index.m3u8`.
 
-2. Implement real snapshot capture
-- Use `ffmpeg` (or MediaMTX-compatible method) to grab a frame from each camera stream and save actual images.
-
-3. Implement ONVIF PTZ
+2. Implement ONVIF PTZ
 - Replace PTZ stub service with real ONVIF client calls for movement and zoom.
 
-4. Add HTTPS for home access
+3. Add HTTPS for home access
 - Terminate TLS in Nginx (self-signed for local testing or proper certs if exposed remotely/VPN).
 
-5. Improve operations hygiene
+4. Improve operations hygiene
 - Add backups for Postgres + `storage/snapshots`
 - Add snapshot retention policy and cleanup task
 - Add health/alerting (e.g., camera offline notifications)
 
-6. Optional quality improvements
+5. Optional quality improvements
 - Add Alembic migrations for controlled schema evolution
 - Add HLS.js fallback in frontend for better non-Safari playback compatibility
 
@@ -289,3 +284,64 @@ docker compose up --build -d
 - Expected:
   - Cameras still exist (Postgres volume persisted)
   - Snapshot files remain in `storage/snapshots/`
+
+## 15) Kubernetes, Terraform and CI
+
+The same application also runs in a local Kubernetes cluster (k3d). MediaMTX is not part of that setup, so video playback works only with Docker Compose.
+
+- **Terraform** (`infra/terraform/`) owns the platform: namespace, generated secrets, PostgreSQL.
+- **Manifests** (`k8s/`) own the application: backend, frontend, status worker, ingress.
+
+The status worker checks the cameras in the background. It is the backend image with another command (`python -m app.worker`) and runs exactly once, while the API runs in two replicas. With Docker Compose there is no separate worker: the backend does the polling itself, which `CAMERA_STATUS_POLLING_ENABLED=false` turns off.
+
+Requirements: Docker, `kubectl`, `k3d`, `terraform`.
+
+```bash
+k3d cluster create cameraview --agents 1 -p "8080:80@loadbalancer"
+terraform -chdir=infra/terraform init
+terraform -chdir=infra/terraform apply
+
+docker build -t cameraview-backend:dev backend
+docker build -t cameraview-frontend:dev frontend
+scripts/import-images.sh
+kubectl apply -f k8s/
+```
+
+Open `http://localhost:8080` and log in as `admin`. The password is generated:
+
+```bash
+terraform -chdir=infra/terraform output -raw admin_password
+```
+
+Check a running deployment from the outside:
+
+```bash
+export ADMIN_PASSWORD=$(terraform -chdir=infra/terraform output -raw admin_password)
+scripts/smoke-test.sh          # ingress, login, database
+scripts/test-status-worker.sh  # background camera checks
+```
+
+After rebuilding an image under the same tag, import it again and run `kubectl -n cameraview rollout restart deployment`.
+
+Good to know:
+
+- `terraform.tfstate` contains the secrets in plain text. It is ignored by Git and must stay that way.
+- `terraform destroy` removes the namespace, and with it the application, the database and the snapshots.
+- What breaks, how it looks and how to find the cause: [docs/troubleshooting.md](docs/troubleshooting.md).
+- The backend runs as UID 10001. With Docker Compose on Linux, let it write to the snapshot folder once: `sudo chown -R 10001 storage/snapshots`. Docker Desktop on macOS does not need this.
+
+### Tests
+
+```bash
+docker run --rm -v "$PWD/backend:/src" -w /src python:3.12-slim \
+  sh -c "pip install -q -r requirements-dev.txt && python -m pytest"
+```
+
+### CI
+
+`.github/workflows/ci.yml` runs on every pull request and on `main`:
+
+1. `test`: pytest, `terraform fmt -check`, `terraform validate`
+2. `build`: builds both images and fails if Trivy finds HIGH or CRITICAL vulnerabilities that already have a fix
+3. `deploy-test`: creates a temporary k3d cluster, deploys these images and runs the smoke test
+4. `publish` (only `main`): pushes the tested images to GHCR, tagged with the commit SHA
