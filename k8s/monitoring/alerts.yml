@@ -10,8 +10,9 @@ groups:
           summary: "{{ $labels.camera }} is offline"
 
       # Without this one, a dead worker would look like "all cameras are fine".
+      # max: the API pods know the metric too, but report 0, because they do not check.
       - alert: CameraChecksStopped
-        expr: time() - cameraview_last_camera_check_timestamp_seconds > 180 or absent(cameraview_last_camera_check_timestamp_seconds)
+        expr: time() - max(cameraview_last_camera_check_timestamp_seconds) > 180 or absent(cameraview_last_camera_check_timestamp_seconds)
         for: 1m
         labels: { severity: critical }
         annotations:

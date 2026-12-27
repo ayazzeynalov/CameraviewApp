@@ -48,6 +48,11 @@ jobs:
             terraform -chdir="$dir" validate
           done
 
+      - name: Alert rules
+        run: |
+          docker run --rm -v "$PWD/k8s/monitoring:/rules:ro" -w /rules --entrypoint promtool \
+            prom/prometheus:v3.17.0 test rules alerts.test.yml
+
   build:
     needs: test
     runs-on: ubuntu-24.04
@@ -139,7 +144,8 @@ jobs:
       - name: Deploy application
         run: |
           kubectl apply -k k8s/demo
-          for name in mediamtx demo-camera backend frontend status-worker; do
+          kubectl apply -k k8s/monitoring
+          for name in mediamtx demo-camera backend frontend status-worker prometheus grafana; do
             kubectl -n cameraview rollout status "deployment/$name" --timeout=180s
           done
 
@@ -152,6 +158,7 @@ jobs:
           scripts/test-status-worker.sh http://localhost:8080
           scripts/add-demo-camera.sh http://localhost:8080
           scripts/test-video.sh http://localhost:8080
+          scripts/test-monitoring.sh
 
       - name: Show cluster state
         if: failure()

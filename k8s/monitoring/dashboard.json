@@ -50,6 +50,9 @@
                 "value": null
               }
             ]
+          },
+          "color": {
+            "mode": "thresholds"
           }
         },
         "overrides": []
@@ -106,6 +109,9 @@
                 "value": 1
               }
             ]
+          },
+          "color": {
+            "mode": "thresholds"
           }
         },
         "overrides": []
@@ -142,7 +148,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "time() - cameraview_last_camera_check_timestamp_seconds",
+          "expr": "time() - max(cameraview_last_camera_check_timestamp_seconds)",
           "legendFormat": "__auto",
           "instant": true,
           "range": false
@@ -167,6 +173,9 @@
                 "value": 180
               }
             ]
+          },
+          "color": {
+            "mode": "thresholds"
           }
         },
         "overrides": []
@@ -223,6 +232,9 @@
                 "value": 1
               }
             ]
+          },
+          "color": {
+            "mode": "thresholds"
           }
         },
         "overrides": []
@@ -275,6 +287,9 @@
                 "value": null
               }
             ]
+          },
+          "color": {
+            "mode": "thresholds"
           }
         },
         "overrides": []
@@ -345,7 +360,10 @@
                 }
               }
             }
-          ]
+          ],
+          "color": {
+            "mode": "thresholds"
+          }
         },
         "overrides": []
       },
@@ -390,8 +408,10 @@
           "custom": {
             "lineWidth": 2,
             "fillOpacity": 8,
-            "showPoints": "never"
-          }
+            "showPoints": "never",
+            "axisSoftMax": 1
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -439,7 +459,8 @@
             "lineWidth": 2,
             "fillOpacity": 8,
             "showPoints": "never"
-          }
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -475,8 +496,11 @@
         "defaults": {
           "custom": {
             "drawStyle": "bars",
-            "fillOpacity": 60
-          }
+            "fillOpacity": 60,
+            "axisSoftMax": 5
+          },
+          "min": 0,
+          "decimals": 0
         },
         "overrides": []
       },
@@ -515,7 +539,8 @@
             "lineWidth": 2,
             "fillOpacity": 8,
             "showPoints": "never"
-          }
+          },
+          "min": 0
         },
         "overrides": []
       },
