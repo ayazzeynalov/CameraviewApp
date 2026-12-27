@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 
 const AUTH_COOKIE = "auth_token";
 
+// Only decides which page to show. The pages contain no data, and the API checks on
+// every request whether the session is really valid.
 function hasToken(request: NextRequest): boolean {
   return Boolean(request.cookies.get(AUTH_COOKIE)?.value);
 }

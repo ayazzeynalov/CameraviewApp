@@ -4,7 +4,6 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { ApiError, createCamera, deleteCamera, getCamera, updateCamera } from "@/lib/api";
-import { clearAuthToken } from "@/lib/auth";
 
 type CameraFormProps = {
   mode: "create" | "edit";
@@ -69,7 +68,6 @@ export default function CameraForm({ mode, cameraId }: CameraFormProps) {
         });
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
-          clearAuthToken();
           router.replace("/login");
           return;
         }
@@ -175,7 +173,6 @@ export default function CameraForm({ mode, cameraId }: CameraFormProps) {
       router.push(`/cameras/${cameraId}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        clearAuthToken();
         router.replace("/login");
         return;
       }
@@ -206,7 +203,6 @@ export default function CameraForm({ mode, cameraId }: CameraFormProps) {
       router.replace("/dashboard");
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        clearAuthToken();
         router.replace("/login");
         return;
       }

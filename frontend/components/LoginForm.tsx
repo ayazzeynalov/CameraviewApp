@@ -4,7 +4,6 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { ApiError, getMe, login } from "@/lib/api";
-import { setAuthToken } from "@/lib/auth";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -20,8 +19,7 @@ export default function LoginForm() {
     setLoading(true);
 
     try {
-      const tokenResponse = await login({ username, password, stay_signed_in: staySignedIn });
-      setAuthToken(tokenResponse.access_token, { staySignedIn });
+      await login({ username, password, stay_signed_in: staySignedIn });
       await getMe();
       router.replace("/dashboard");
     } catch (err) {

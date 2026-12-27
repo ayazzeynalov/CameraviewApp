@@ -14,11 +14,13 @@ os.environ["DEFAULT_USERNAME"] = TEST_USERNAME
 os.environ["DEFAULT_PASSWORD"] = TEST_PASSWORD
 
 import pytest  # noqa: E402
+from argon2 import PasswordHasher  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
+from app.core import passwords  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
@@ -26,7 +28,11 @@ from app.services.startup_service import ensure_default_user  # noqa: E402
 
 
 @pytest.fixture
-def session_factory():
+def session_factory(monkeypatch):
+    # The real hashes are slow on purpose, and these tests log in very often.
+    fast_hasher = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
+    monkeypatch.setattr(passwords, "_hasher", fast_hasher)
+
     # StaticPool keeps one connection, otherwise each one gets its own empty database.
     engine = create_engine(
         "sqlite://",

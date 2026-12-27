@@ -21,7 +21,6 @@ import {
   getSnapshots,
   sendPTZ
 } from "@/lib/api";
-import { clearAuthToken } from "@/lib/auth";
 import type { ActivityEvent, Camera, CameraStatus, CameraStreamInfo, PTZAction, Snapshot } from "@/lib/types";
 
 export default function CameraDetailsPage() {
@@ -70,7 +69,6 @@ export default function CameraDetailsPage() {
         setEvents(cameraEvents);
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
-          clearAuthToken();
           router.replace("/login");
           return;
         }
@@ -101,7 +99,6 @@ export default function CameraDetailsPage() {
       return response.message;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        clearAuthToken();
         router.replace("/login");
         return "Session expired. Please log in again.";
       }
@@ -125,7 +122,6 @@ export default function CameraDetailsPage() {
       setEvents(cameraEvents);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        clearAuthToken();
         router.replace("/login");
         return;
       }

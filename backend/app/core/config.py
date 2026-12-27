@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     secret_key: str = Field(..., alias="SECRET_KEY")
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24
+    stay_signed_in_days: int = 14
+
+    # How many of our own reverse proxies are in front of the API: 1 with Nginx or Traefik.
+    # See client_address() in app/core/client_info.py.
+    trusted_proxy_count: int = Field(default=0, ge=0)
 
     postgres_server: str = "postgres"
     postgres_port: int = 5432

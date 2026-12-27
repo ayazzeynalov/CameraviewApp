@@ -8,7 +8,6 @@ import ActivityFeed from "@/components/ActivityFeed";
 import AppHeader from "@/components/AppHeader";
 import CameraCard from "@/components/CameraCard";
 import { ApiError, getCameraStatus, getRecentEvents, listCameras } from "@/lib/api";
-import { clearAuthToken } from "@/lib/auth";
 import type { ActivityEvent, Camera, CameraStatus } from "@/lib/types";
 
 type StatusFilter = "all" | "online" | "offline" | "inactive" | "error" | "unknown";
@@ -91,7 +90,6 @@ export default function DashboardPage() {
         setLastUpdatedAt(new Date().toISOString());
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
-          clearAuthToken();
           router.replace("/login");
           return;
         }

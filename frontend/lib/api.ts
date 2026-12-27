@@ -1,4 +1,3 @@
-import { clearAuthToken, getAuthToken } from "@/lib/auth";
 import type {
   ActivityEvent,
   Camera,
@@ -10,7 +9,6 @@ import type {
   PTZAction,
   PTZResponse,
   Snapshot,
-  TokenResponse,
   User
 } from "@/lib/types";
 
@@ -51,11 +49,9 @@ async function parseResponse<T>(response: Response): Promise<T> {
 
 type RequestOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
-  token?: string | null;
 };
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const token = options.token !== undefined ? options.token : getAuthToken();
   const headers = new Headers(options.headers);
 
   let body: BodyInit | undefined;
@@ -64,14 +60,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     body = JSON.stringify(options.body);
   }
 
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-
+  // The login is in an HttpOnly cookie. The browser sends it, and no script can read it.
   const response = await fetch(normalizePath(path), {
     ...options,
     headers,
     body,
+    credentials: "include",
     cache: "no-store"
   });
 
@@ -84,22 +78,28 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         ? parsed || fallback
         : (parsed as { detail?: string }).detail || fallback;
 
-    if (response.status === 401) {
-      clearAuthToken();
-    }
-
     throw new ApiError(message, response.status);
   }
 
   return parsed as T;
 }
 
-export function login(payload: LoginPayload): Promise<TokenResponse> {
-  return apiRequest<TokenResponse>("/auth/login", {
+export function login(payload: LoginPayload): Promise<void> {
+  return apiRequest<void>("/auth/login", {
     method: "POST",
-    body: payload,
-    token: null
+    body: { ...payload, cookie_only: true }
   });
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await apiRequest<void>("/auth/logout", { method: "POST" });
+  } catch (err) {
+    // The session was already over.
+    if (!(err instanceof ApiError && err.status === 401)) {
+      throw err;
+    }
+  }
 }
 
 export function getMe(): Promise<User> {
