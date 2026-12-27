@@ -1,9 +1,11 @@
 from datetime import datetime, timedelta, timezone
+from threading import BoundedSemaphore
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
+from app.api.routes import auth
 from app.core.config import get_settings
 from app.main import app
 from app.models.activity_event import ActivityEvent
@@ -207,3 +209,20 @@ def test_no_counter_is_kept_for_a_username_when_the_address_is_blocked(db):
 
     assert register_attempt(db, login_keys(username="u", address="x", device_id=None)) > 0
     assert set(db.scalars(select(LoginAttempt.key))) == {"address:x"}
+
+
+def test_login_is_refused_while_too_many_others_are_running(client, db, monkeypatch):
+    slots = BoundedSemaphore(1)
+    monkeypatch.setattr(auth, "_login_slots", slots)
+
+    slots.acquire()
+    response = login(client, TEST_PASSWORD)
+    assert response.status_code == 503
+    assert "Retry-After" in response.headers
+    assert db.scalar(select(func.count()).select_from(LoginAttempt)) == 0
+
+    slots.release()
+    # Every way out of the route has to give the slot back.
+    assert login(client).status_code == 401
+    assert login(client, TEST_PASSWORD).status_code == 200
+    assert login(client, TEST_PASSWORD).status_code == 200

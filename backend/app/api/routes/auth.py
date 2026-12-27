@@ -1,5 +1,7 @@
 import secrets
+from collections.abc import Iterator
 from datetime import timedelta
+from threading import BoundedSemaphore
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
@@ -26,11 +28,34 @@ from app.services.session_service import end_session, start_session
 router = APIRouter(prefix="/auth", tags=["auth"])
 settings = get_settings()
 
+# A login waits for its password check, which is slow on purpose, and keeps one of the 40
+# threads busy that all requests share. With this limit, a flood of logins from many
+# addresses cannot stop the rest of the API.
+_login_slots = BoundedSemaphore(8)
+
 DEVICE_COOKIE_NAME = "login_device"
 DEVICE_COOKIE_PATH = f"{settings.api_v1_prefix}/auth/login"
 
 
-@router.post("/login", response_model=LoginResponse, response_model_exclude_none=True)
+def login_slot() -> Iterator[None]:
+    if not _login_slots.acquire(blocking=False):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Too many logins at the same time. Try again in a moment.",
+            headers={"Retry-After": "2"},
+        )
+    try:
+        yield
+    finally:
+        _login_slots.release()
+
+
+@router.post(
+    "/login",
+    response_model=LoginResponse,
+    response_model_exclude_none=True,
+    dependencies=[Depends(login_slot)],
+)
 def login(
     payload: LoginRequest,
     request: Request,
