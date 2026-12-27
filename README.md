@@ -289,3 +289,60 @@ docker compose up --build -d
 - Expected:
   - Cameras still exist (Postgres volume persisted)
   - Snapshot files remain in `storage/snapshots/`
+
+## 15) Kubernetes, Terraform and CI
+
+The same application also runs in a local Kubernetes cluster (k3d). MediaMTX is not part of that setup, so video playback works only with Docker Compose.
+
+- **Terraform** (`infra/terraform/`) owns the platform: namespace, generated secrets, PostgreSQL.
+- **Manifests** (`k8s/`) own the application: backend, frontend, ingress.
+
+Requirements: Docker, `kubectl`, `k3d`, `terraform`.
+
+```bash
+k3d cluster create cameraview --agents 1 -p "8080:80@loadbalancer"
+terraform -chdir=infra/terraform init
+terraform -chdir=infra/terraform apply
+
+docker build -t cameraview-backend:dev backend
+docker build -t cameraview-frontend:dev frontend
+k3d image import cameraview-backend:dev cameraview-frontend:dev -c cameraview
+kubectl apply -f k8s/
+```
+
+Open `http://localhost:8080` and log in as `admin`. The password is generated:
+
+```bash
+terraform -chdir=infra/terraform output -raw admin_password
+```
+
+Check a running deployment from the outside:
+
+```bash
+ADMIN_PASSWORD=$(terraform -chdir=infra/terraform output -raw admin_password) scripts/smoke-test.sh
+```
+
+After rebuilding an image under the same tag, import it again and run `kubectl -n cameraview rollout restart deployment`.
+
+Good to know:
+
+- `terraform.tfstate` contains the secrets in plain text. It is ignored by Git and must stay that way.
+- `terraform destroy` removes the namespace, and with it the application and the database.
+- Snapshots are stored in the pod (`emptyDir`) and are lost when it is replaced.
+- The backend runs as UID 10001. With Docker Compose on Linux, let it write to the snapshot folder once: `sudo chown -R 10001 storage/snapshots`. Docker Desktop on macOS does not need this.
+
+### Tests
+
+```bash
+docker run --rm -v "$PWD/backend:/src" -w /src python:3.12-slim \
+  sh -c "pip install -q -r requirements-dev.txt && python -m pytest"
+```
+
+### CI
+
+`.github/workflows/ci.yml` runs on every pull request and on `main`:
+
+1. `test`: pytest, `terraform fmt -check`, `terraform validate`
+2. `build`: builds both images and reports known vulnerabilities (Trivy)
+3. `deploy-test`: creates a temporary k3d cluster, deploys these images and runs the smoke test
+4. `publish` (only `main`): pushes the tested images to GHCR, tagged with the commit SHA

@@ -1,0 +1,185 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TERRAFORM_VERSION: 1.17.3
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Backend tests
+        working-directory: backend
+        run: |
+          pip install -r requirements-dev.txt
+          python -m pytest
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+
+      - name: Terraform format and validation
+        working-directory: infra/terraform
+        run: |
+          terraform fmt -check -diff
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate
+
+  build:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        image: [backend, frontend]
+    env:
+      IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker build -t "cameraview-$IMAGE:dev" "$IMAGE"
+
+      # Report only: Next.js 14 and the current FastAPI version have known findings
+      # that need major upgrades. Set exit-code to 1 once those are done.
+      - name: Scan image for vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          image-ref: cameraview-${{ matrix.image }}:dev
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+
+      # deploy-test and publish use this exact image instead of building it again.
+      - name: Save image
+        run: docker save "cameraview-$IMAGE:dev" | gzip > "$IMAGE.tar.gz"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.image }}
+          path: ${{ matrix.image }}.tar.gz
+          retention-days: 1
+
+  deploy-test:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      K3D_VERSION: v5.9.0
+      K3D_SHA256: 06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          path: images
+          merge-multiple: true
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Install k3d
+        run: |
+          curl -fsSL -o k3d "https://github.com/k3d-io/k3d/releases/download/$K3D_VERSION/k3d-linux-amd64"
+          echo "$K3D_SHA256  k3d" | sha256sum --check
+          sudo install k3d /usr/local/bin/k3d
+
+      - name: Create cluster
+        run: k3d cluster create cameraview --agents 1 -p "8080:80@loadbalancer" --timeout 180s
+
+      - name: Import images
+        run: |
+          for image in backend frontend; do
+            docker load --input "images/$image.tar.gz"
+          done
+          k3d image import cameraview-backend:dev cameraview-frontend:dev -c cameraview
+
+      - name: Create platform with Terraform
+        working-directory: infra/terraform
+        run: |
+          terraform init -input=false -lockfile=readonly
+          terraform apply -auto-approve -input=false
+          terraform plan -input=false -detailed-exitcode
+
+      - name: Deploy application
+        run: |
+          kubectl apply -f k8s/
+          kubectl -n cameraview rollout status deployment/backend --timeout=180s
+          kubectl -n cameraview rollout status deployment/frontend --timeout=180s
+
+      - name: Smoke test
+        run: |
+          ADMIN_PASSWORD=$(terraform -chdir=infra/terraform output -raw admin_password)
+          echo "::add-mask::$ADMIN_PASSWORD"
+          export ADMIN_PASSWORD
+          scripts/smoke-test.sh http://localhost:8080
+
+      - name: Show cluster state
+        if: failure()
+        run: |
+          kubectl -n cameraview get pods,svc,ingress,pvc -o wide || true
+          kubectl -n cameraview get events --sort-by=.lastTimestamp || true
+          kubectl -n cameraview logs deployment/backend --tail=100 || true
+          kubectl -n cameraview logs deployment/frontend --tail=100 || true
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: deploy-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    strategy:
+      matrix:
+        image: [backend, frontend]
+    env:
+      IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-${{ matrix.image }}
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image tagged with the commit SHA
+        run: |
+          docker load --input "$IMAGE.tar.gz"
+          # GHCR accepts only lowercase names, and the repository name is mixed case.
+          target="ghcr.io/${GITHUB_REPOSITORY,,}-$IMAGE:$GITHUB_SHA"
+          docker tag "cameraview-$IMAGE:dev" "$target"
+          docker push "$target"
