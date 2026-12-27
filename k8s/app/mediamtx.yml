@@ -1,0 +1,34 @@
+# Configuration of the media server, used by both Kubernetes and Docker Compose.
+# The backend adds one path per camera over the API, named hls/camera-<id>.
+logLevel: info
+
+authInternalUsers:
+  # Reading is open inside the private network. The reverse proxy checks the login
+  # before it passes on a request from outside. Nobody can publish streams.
+  - user: any
+    permissions:
+      - action: read
+  # The real password comes from MTX_AUTHINTERNALUSERS_1_PASS.
+  - user: backend
+    pass: replaced-by-the-environment
+    permissions:
+      - action: api
+
+api: true
+apiAddress: :9997
+
+hls: true
+hlsAddress: :8888
+# Convert a stream only while somebody is watching.
+hlsAlwaysRemux: false
+hlsVariant: lowLatency
+hlsPartDuration: 500ms
+
+rtsp: true
+rtspAddress: :8554
+rtspTransports: [tcp]
+
+rtmp: false
+srt: false
+webrtc: false
+moq: false

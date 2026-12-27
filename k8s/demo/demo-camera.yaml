@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo-camera
+  namespace: cameraview
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: demo-camera }
+  template:
+    metadata:
+      labels: { app: demo-camera }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: demo-camera
+          image: cameraview-demo-camera:dev
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: rtsp, containerPort: 8554 }
+          readinessProbe:
+            tcpSocket: { port: rtsp }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-camera
+  namespace: cameraview
+spec:
+  selector: { app: demo-camera }
+  ports:
+    - { name: rtsp, port: 8554 }

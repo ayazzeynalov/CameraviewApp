@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
@@ -56,3 +56,9 @@ def login(
 @router.get("/me", response_model=UserRead)
 def me(current_user: User = Depends(get_current_user)) -> User:
     return current_user
+
+
+@router.get("/check", status_code=status.HTTP_204_NO_CONTENT)
+def check(_: User = Depends(get_current_user)) -> Response:
+    """Asked by the reverse proxy before it passes on a video request."""
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

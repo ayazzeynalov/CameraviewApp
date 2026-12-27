@@ -70,7 +70,7 @@ This case also showed a real problem: the error message printed the other settin
 Readiness probe failed: HTTP probe failed with statuscode: 404
 ```
 
-**Repair:** correct the path in `k8s/frontend.yaml` and apply it.
+**Repair:** correct the path in `k8s/app/frontend.yaml` and apply it.
 
 A failed readiness probe only takes the pod out of the service. A failed liveness probe restarts the container.
 
@@ -90,7 +90,7 @@ Last State:  Terminated
 
 137 is 128 + 9, where 9 is SIGKILL.
 
-**Repair:** `kubectl apply -f k8s/status-worker.yaml`
+**Repair:** `kubectl apply -f k8s/app/status-worker.yaml`
 
 ## 5. Broken release
 

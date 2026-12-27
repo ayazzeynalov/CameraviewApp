@@ -23,3 +23,15 @@ def test_login_with_wrong_password_returns_401(client):
 
     assert response.status_code == 401
     assert "access_token" not in response.json()
+
+
+def test_check_accepts_the_session_cookie_only(client):
+    assert client.get("/api/auth/check").status_code == 401
+
+    token = client.post(
+        "/api/auth/login",
+        json={"username": TEST_USERNAME, "password": TEST_PASSWORD},
+    ).json()["access_token"]
+
+    assert client.get("/api/auth/check", headers={"Cookie": f"auth_token={token}"}).status_code == 204
+    assert client.get("/api/auth/check", headers={"Cookie": "auth_token=forged"}).status_code == 401

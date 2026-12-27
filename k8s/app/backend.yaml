@@ -35,6 +35,7 @@ spec:
             - secretRef: { name: backend }
           env:
             - { name: POSTGRES_SERVER, value: postgres }
+            - { name: MEDIA_API_URL, value: "http://mediamtx:9997" }
             - { name: CORS_ORIGINS, value: "http://localhost:8080" }
             - { name: CAMERA_STATUS_POLLING_ENABLED, value: "false" }
           # Keep serving for a moment after the shutdown begins: the ingress needs time

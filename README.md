@@ -52,7 +52,10 @@ Request flow:
 │  └─ .env.example
 ├─ infra/
 │  ├─ nginx/nginx.conf
-│  └─ mediamtx/mediamtx.yml
+│  └─ terraform/
+├─ k8s/
+├─ scripts/
+├─ tools/demo-camera/
 ├─ storage/snapshots/
 ├─ docker-compose.yml
 ├─ .env.example
@@ -88,6 +91,7 @@ python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().
 3. Put outputs into `.env`:
 - `SECRET_KEY` = output from first command
 - `ONVIF_CREDENTIAL_KEY` = output from second command
+- `MEDIA_API_PASSWORD` = another value from the first command
 
 4. Set your preferred admin credentials:
 - `DEFAULT_USERNAME`
@@ -180,36 +184,31 @@ Notes:
 - Camera CRUD (`/api/cameras/*`)
 - Camera status endpoint + background polling loop
 - Snapshot capture with `ffmpeg` and local snapshot file storage
+- Live video in every current browser: the backend adds each camera to MediaMTX, and the player reconnects on its own
+- Video only for signed-in users: the proxy checks the login on every request
 - Camera details page with stream info + PTZ/snapshot UI wiring
 - Responsive UI for desktop and mobile browsers
 
 ## 12) What Is Still Stubbed (Known MVP Gaps)
 
-- **MediaMTX camera path automation** is stubbed.
-  - Backend returns stream path format `/hls/camera-<id>/index.m3u8`.
-  - Automatic per-camera ingest/pull setup is not implemented yet.
 - **ONVIF PTZ commands** are stubbed.
   - Endpoint wiring exists, but real ONVIF command dispatch is not implemented yet.
 
 ## 13) Practical Next Steps (To Make It Fully Usable at Home)
 
-1. Implement real MediaMTX integration
-- On camera create/update, configure MediaMTX path per camera (or use MediaMTX API) so streams are actually available at `/hls/camera-<id>/index.m3u8`.
-
-2. Implement ONVIF PTZ
+1. Implement ONVIF PTZ
 - Replace PTZ stub service with real ONVIF client calls for movement and zoom.
 
-3. Add HTTPS for home access
+2. Add HTTPS for home access
 - Terminate TLS in Nginx (self-signed for local testing or proper certs if exposed remotely/VPN).
 
-4. Improve operations hygiene
+3. Improve operations hygiene
 - Add backups for Postgres + `storage/snapshots`
 - Add snapshot retention policy and cleanup task
 - Add health/alerting (e.g., camera offline notifications)
 
-5. Optional quality improvements
+4. Optional quality improvements
 - Add Alembic migrations for controlled schema evolution
-- Add HLS.js fallback in frontend for better non-Safari playback compatibility
 
 ---
 
@@ -260,10 +259,9 @@ docker compose up --build -d
   - PTZ controls
   - Snapshot section
 
-7. Verify stream path wiring
-- On camera details page, click **Open stream URL**
-- Expected: URL resolves under `/hls/...`
-- Note: actual video playback depends on real MediaMTX ingest and browser HLS support.
+7. Verify live video
+- The camera details page shows the picture and the word **Live** within a few seconds.
+- No camera at hand? Start the virtual one with `docker compose --profile demo up -d` and add `rtsp://camera:demo@demo-camera:8554/stream`.
 
 8. Verify snapshot flow
 - Click **Take Snapshot**
@@ -287,10 +285,10 @@ docker compose up --build -d
 
 ## 15) Kubernetes, Terraform and CI
 
-The same application also runs in a local Kubernetes cluster (k3d). MediaMTX is not part of that setup, so video playback works only with Docker Compose.
+The same application also runs in a local Kubernetes cluster (k3d).
 
 - **Terraform** (`infra/terraform/`) owns the platform: namespace, generated secrets, PostgreSQL.
-- **Manifests** (`k8s/`) own the application: backend, frontend, status worker, ingress.
+- **Manifests** (`k8s/`) own the application: backend, frontend, status worker, media server, ingress.
 
 The status worker checks the cameras in the background. It is the backend image with another command (`python -m app.worker`) and runs exactly once, while the API runs in two replicas. With Docker Compose there is no separate worker: the backend does the polling itself, which `CAMERA_STATUS_POLLING_ENABLED=false` turns off.
 
@@ -303,8 +301,9 @@ terraform -chdir=infra/terraform apply
 
 docker build -t cameraview-backend:dev backend
 docker build -t cameraview-frontend:dev frontend
+docker build -t cameraview-demo-camera:dev tools/demo-camera
 scripts/import-images.sh
-kubectl apply -f k8s/
+kubectl apply -k k8s/demo
 ```
 
 Open `http://localhost:8080` and log in as `admin`. The password is generated:
@@ -313,12 +312,16 @@ Open `http://localhost:8080` and log in as `admin`. The password is generated:
 terraform -chdir=infra/terraform output -raw admin_password
 ```
 
+`k8s/demo` includes a virtual camera, `k8s/app` is the application alone.
+
 Check a running deployment from the outside:
 
 ```bash
 export ADMIN_PASSWORD=$(terraform -chdir=infra/terraform output -raw admin_password)
 scripts/smoke-test.sh          # ingress, login, database
 scripts/test-status-worker.sh  # background camera checks
+scripts/add-demo-camera.sh     # adds the virtual camera to the dashboard
+scripts/test-video.sh          # video, with and without a login
 ```
 
 After rebuilding an image under the same tag, import it again and run `kubectl -n cameraview rollout restart deployment`.
