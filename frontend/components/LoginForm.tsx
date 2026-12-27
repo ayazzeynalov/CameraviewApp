@@ -77,7 +77,7 @@ export default function LoginForm() {
         </span>
       </label>
 
-      {error ? <p className="error-banner">{error}</p> : null}
+      {error ? <p className="error-banner" role="alert">{error}</p> : null}
 
       <button className="button lg block" type="submit" disabled={loading}>
         {loading ? "Signing in..." : "Sign in"}
