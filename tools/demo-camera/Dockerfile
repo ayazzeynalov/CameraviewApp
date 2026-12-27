@@ -1,0 +1,26 @@
+# A virtual IP camera for demos and tests: a drawn scene, served over RTSP with a password.
+FROM bluenviron/mediamtx:1.23.0 AS mediamtx
+
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY --from=mediamtx /mediamtx /usr/local/bin/mediamtx
+COPY mediamtx.yml scene.py camera.py ./
+
+RUN useradd --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin app
+USER 10001
+
+EXPOSE 8554
+
+CMD ["python", "camera.py"]

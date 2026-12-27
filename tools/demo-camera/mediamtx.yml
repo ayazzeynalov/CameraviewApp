@@ -1,0 +1,24 @@
+# The RTSP server inside the virtual camera. The password only protects a drawn picture.
+logLevel: warn
+
+authInternalUsers:
+  - user: any
+    ips: ["127.0.0.1", "::1"]
+    permissions:
+      - action: publish
+  - user: camera
+    pass: demo
+    permissions:
+      - action: read
+
+rtsp: true
+rtspAddress: :8554
+rtspTransports: [tcp]
+hls: false
+webrtc: false
+rtmp: false
+srt: false
+moq: false
+
+paths:
+  stream:
