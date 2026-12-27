@@ -182,7 +182,7 @@ jobs:
       - name: Push image tagged with the commit SHA
         run: |
           docker load --input "$IMAGE.tar.gz"
-          # GHCR accepts only lowercase names, and the repository name is mixed case.
-          target="ghcr.io/${GITHUB_REPOSITORY,,}-$IMAGE:$GITHUB_SHA"
+          # GHCR accepts only lowercase names.
+          target="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/cameraview-$IMAGE:$GITHUB_SHA"
           docker tag "cameraview-$IMAGE:dev" "$target"
           docker push "$target"
