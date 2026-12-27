@@ -330,6 +330,18 @@ Good to know:
 - What breaks, how it looks and how to find the cause: [docs/troubleshooting.md](docs/troubleshooting.md).
 - The backend runs as UID 10001. With Docker Compose on Linux, let it write to the snapshot folder once: `sudo chown -R 10001 storage/snapshots`. Docker Desktop on macOS does not need this.
 
+### Azure exercise
+
+`infra/azure/` is separate from the application: a resource group, a network, a firewall and one small VM without a public IP. The VM costs about 0.10 USD per hour, so remove everything right after trying it.
+
+```bash
+az login
+export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+terraform -chdir=infra/azure init
+terraform -chdir=infra/azure apply
+terraform -chdir=infra/azure destroy
+```
+
 ### Tests
 
 ```bash

@@ -41,11 +41,12 @@ jobs:
           terraform_version: ${{ env.TERRAFORM_VERSION }}
 
       - name: Terraform format and validation
-        working-directory: infra/terraform
         run: |
-          terraform fmt -check -diff
-          terraform init -backend=false -input=false -lockfile=readonly
-          terraform validate
+          terraform fmt -check -diff -recursive infra
+          for dir in infra/terraform infra/azure; do
+            terraform -chdir="$dir" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="$dir" validate
+          done
 
   build:
     needs: test
