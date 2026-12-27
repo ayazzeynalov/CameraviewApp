@@ -1,32 +1,97 @@
 "use client";
 
-import { useMemo } from "react";
+import type Hls from "hls.js";
+import { useEffect, useRef, useState } from "react";
 
-import SourceBadge from "@/components/SourceBadge";
 import type { CameraStreamInfo } from "@/lib/types";
 
 type StreamPlayerProps = {
   streamInfo: CameraStreamInfo | null;
 };
 
-function resolveUrl(url: string): string {
-  if (url.startsWith("http://") || url.startsWith("https://")) {
-    return url;
-  }
+type PlayerState = "connecting" | "live" | "waiting";
 
-  if (typeof window !== "undefined") {
-    return `${window.location.origin}${url}`;
-  }
+const RETRY_DELAY_MS = 5000;
 
-  return url;
-}
+const STATE_LABELS: Record<PlayerState, string> = {
+  connecting: "Connecting",
+  live: "Live",
+  waiting: "No signal"
+};
 
 export default function StreamPlayer({ streamInfo }: StreamPlayerProps) {
-  const hlsUrl = useMemo(() => (streamInfo ? resolveUrl(streamInfo.hls_url) : ""), [streamInfo]);
-  const sourceType = streamInfo?.source_type || "unknown";
-  const unsupported = sourceType === "unknown";
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [state, setState] = useState<PlayerState>("connecting");
+  const hlsUrl = streamInfo?.hls_url || "";
 
-  if (!streamInfo || !hlsUrl) {
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !hlsUrl) {
+      return;
+    }
+
+    let player: Hls | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let closed = false;
+
+    async function connect(target: HTMLVideoElement) {
+      // Loaded only on pages with a player, because the library is large.
+      const { default: HlsPlayer } = await import("hls.js");
+      if (closed) {
+        return;
+      }
+
+      // Safari on iPhone has no support for hls.js, but plays the stream by itself.
+      if (!HlsPlayer.isSupported()) {
+        target.src = hlsUrl;
+        return;
+      }
+
+      player = new HlsPlayer({ liveDurationInfinity: true, backBufferLength: 30 });
+      player.on(HlsPlayer.Events.ERROR, (_event, data) => {
+        if (data.fatal) {
+          retryLater();
+        }
+      });
+      player.loadSource(hlsUrl);
+      player.attachMedia(target);
+    }
+
+    // A camera that was switched off comes back without reloading the page.
+    function retryLater() {
+      if (closed || !video) {
+        return;
+      }
+      setState("waiting");
+      player?.destroy();
+      player = null;
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => void connect(video), RETRY_DELAY_MS);
+    }
+
+    const onPlaying = () => setState("live");
+    const onNativeError = () => {
+      if (!player) {
+        retryLater();
+      }
+    };
+
+    setState("connecting");
+    video.addEventListener("playing", onPlaying);
+    video.addEventListener("error", onNativeError);
+    void connect(video);
+
+    return () => {
+      closed = true;
+      clearTimeout(retryTimer);
+      video.removeEventListener("playing", onPlaying);
+      video.removeEventListener("error", onNativeError);
+      player?.destroy();
+      video.removeAttribute("src");
+    };
+  }, [hlsUrl]);
+
+  if (!streamInfo) {
     return (
       <div className="stream-player">
         <div className="stream-frame">
@@ -40,31 +105,31 @@ export default function StreamPlayer({ streamInfo }: StreamPlayerProps) {
 
   return (
     <div className="stream-player">
-      <div className="stream-meta-row">
-        <SourceBadge sourceType={sourceType} />
-        <p className="note">Path: <code>{streamInfo.stream_path}</code></p>
-      </div>
+      {hlsUrl ? (
+        <span className={`stream-state ${state}`} role="status">
+          <span className="status-dot" />
+          {STATE_LABELS[state]}
+        </span>
+      ) : null}
 
       <div className="stream-frame">
-        {unsupported ? (
+        {hlsUrl ? (
+          <>
+            <video ref={videoRef} className="video" controls autoPlay muted playsInline />
+            {state !== "live" ? (
+              <p className="stream-overlay">
+                {state === "connecting"
+                  ? "Connecting to the camera..."
+                  : "The camera sends no picture right now. Trying again every few seconds."}
+              </p>
+            ) : null}
+          </>
+        ) : (
           <div className="stream-placeholder">
             <p className="subtitle">Unsupported source URL format.</p>
-            <p className="note">Use RTSP or direct HLS (.m3u8) URLs.</p>
+            <p className="note">Use RTSP or HLS (.m3u8) URLs.</p>
           </div>
-        ) : (
-          <video className="video" controls autoPlay muted playsInline src={hlsUrl} />
         )}
-      </div>
-
-      <div className="stream-footer">
-        <p className="note">
-          {sourceType === "hls"
-            ? "Direct HLS source. Safari can play natively; Chrome/Firefox may require HLS.js for full compatibility."
-            : "RTSP source routed through MediaMTX HLS output. Safari can play natively; Chrome/Firefox may require HLS.js."}
-        </p>
-        <a className="button secondary sm" href={hlsUrl} target="_blank" rel="noreferrer">
-          Open Stream URL
-        </a>
       </div>
     </div>
   );
