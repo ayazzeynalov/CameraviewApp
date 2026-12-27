@@ -342,6 +342,6 @@ docker run --rm -v "$PWD/backend:/src" -w /src python:3.12-slim \
 `.github/workflows/ci.yml` runs on every pull request and on `main`:
 
 1. `test`: pytest, `terraform fmt -check`, `terraform validate`
-2. `build`: builds both images and reports known vulnerabilities (Trivy)
+2. `build`: builds both images and fails if Trivy finds HIGH or CRITICAL vulnerabilities that already have a fix
 3. `deploy-test`: creates a temporary k3d cluster, deploys these images and runs the smoke test
 4. `publish` (only `main`): pushes the tested images to GHCR, tagged with the commit SHA

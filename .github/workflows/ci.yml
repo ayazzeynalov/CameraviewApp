@@ -64,8 +64,7 @@ jobs:
       - name: Build image
         run: docker build -t "cameraview-$IMAGE:dev" "$IMAGE"
 
-      # Report only: Next.js 14 and the current FastAPI version have known findings
-      # that need major upgrades. Set exit-code to 1 once those are done.
+      # Gate: only findings that already have a fix fail the build.
       - name: Scan image for vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -74,7 +73,7 @@ jobs:
           scanners: vuln
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          exit-code: "0"
+          exit-code: "1"
 
       # deploy-test and publish use this exact image instead of building it again.
       - name: Save image
