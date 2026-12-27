@@ -4,7 +4,7 @@ from pathlib import Path
 from sqlalchemy import Text, select, text, type_coerce, update
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.passwords import get_password_hash
 from app.db.base import Base
 from app.db.session import engine
@@ -18,6 +18,15 @@ logger = logging.getLogger(__name__)
 
 # Any number works, as long as every process uses the same one.
 STARTUP_LOCK_ID = 20261227
+
+
+def warn_about_example_values() -> None:
+    """Not an error, because an existing installation should still start after an update."""
+    settings = get_settings()
+    if len(settings.secret_key) < 32 or settings.secret_key.startswith("replace-with"):
+        logger.warning("SECRET_KEY is an example or shorter than 32 characters. Please replace it.")
+    if settings.default_password == Settings.model_fields["default_password"].default:
+        logger.warning("DEFAULT_PASSWORD is the public example. Please choose another one.")
 
 
 def ensure_snapshot_directory() -> None:
@@ -56,6 +65,7 @@ def encrypt_camera_addresses(db: Session) -> None:
 
 
 def run_startup_tasks(db: Session) -> None:
+    warn_about_example_values()
     ensure_snapshot_directory()
     ensure_default_user(db)
     encrypt_camera_addresses(db)

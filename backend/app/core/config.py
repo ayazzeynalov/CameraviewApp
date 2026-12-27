@@ -1,6 +1,7 @@
 import json
 from functools import lru_cache
 from typing import Annotated
+from urllib.parse import quote
 
 from cryptography.fernet import Fernet
 from pydantic import Field, field_validator
@@ -95,8 +96,12 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> str:
+        # Without quoting, an "@" in the password makes the rest of it part of the host name,
+        # and the error message then shows it.
+        user = quote(self.postgres_user, safe="")
+        password = quote(self.postgres_password, safe="")
         return (
-            f"postgresql+psycopg2://{self.postgres_user}:{self.postgres_password}"
+            f"postgresql+psycopg2://{user}:{password}"
             f"@{self.postgres_server}:{self.postgres_port}/{self.postgres_db}"
         )
 
