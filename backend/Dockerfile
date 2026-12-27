@@ -13,7 +13,13 @@ COPY requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
-RUN mkdir -p /app/storage/snapshots
+
+# Run as an unprivileged user. The UID is numeric so that Kubernetes can verify
+# runAsNonRoot; only the snapshot directory is writable for it.
+RUN useradd --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin app \
+    && mkdir -p /app/storage/snapshots \
+    && chown -R 10001:10001 /app/storage
+USER 10001
 
 EXPOSE 8000
 
