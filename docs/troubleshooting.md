@@ -144,3 +144,11 @@ postgres_port
 This one was not planned. While other containers kept the CPU busy, the frontend restarted three times without any error of its own. Its liveness probe used the default timeout of one second, and the page needed longer than that. The restarts then added more load.
 
 **Repair:** a longer `timeoutSeconds` and a higher `failureThreshold` for liveness, and a `startupProbe` for slow starts.
+
+## 9. Errors 502 during an update
+
+**Cause:** when a pod is replaced, Kubernetes stops the process and removes the pod from the service at the same time. For a moment, the ingress still sends requests to a process that is already gone.
+
+**Symptom:** short 502 errors during a rollout, although every pod is healthy. With constant requests during two restarts, 54 of 1788 API requests failed.
+
+**Repair:** a `preStop` pause of five seconds. The pod keeps answering until the ingress has stopped using it. The same measurement then showed no failed requests out of 1897.

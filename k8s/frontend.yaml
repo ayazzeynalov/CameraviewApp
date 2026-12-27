@@ -28,6 +28,11 @@ spec:
             capabilities: { drop: [ALL] }
           ports:
             - containerPort: 3000
+          # Keep serving for a moment after the shutdown begins: the ingress needs time
+          # to notice, and requests sent in between would fail with 502.
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
           startupProbe:
             httpGet: { path: /login, port: 3000 }
             periodSeconds: 2

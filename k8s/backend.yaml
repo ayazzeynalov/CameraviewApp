@@ -37,6 +37,11 @@ spec:
             - { name: POSTGRES_SERVER, value: postgres }
             - { name: CORS_ORIGINS, value: "http://localhost:8080" }
             - { name: CAMERA_STATUS_POLLING_ENABLED, value: "false" }
+          # Keep serving for a moment after the shutdown begins: the ingress needs time
+          # to notice, and requests sent in between would fail with 502.
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
           # Gives a slow start up to 60 seconds before the other probes begin.
           startupProbe:
             httpGet: { path: /health, port: 8000 }
