@@ -1,0 +1,66 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+  namespace: cameraview
+spec:
+  schedule: "15 3 * * *"
+  concurrencyPolicy: Forbid
+  # Also run when the computer was switched off at that time.
+  startingDeadlineSeconds: 43200
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels: { app: backup }
+        spec:
+          restartPolicy: Never
+          enableServiceLinks: false
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            fsGroup: 70
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: backup
+              # The same version as the server.
+              image: postgres:16-alpine
+              command: [sh, /scripts/backup.sh]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              env:
+                - { name: PGHOST, value: postgres }
+                - { name: PGUSER, value: postgres }
+                - { name: PGDATABASE, value: camera_monitor }
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: backend, key: POSTGRES_PASSWORD }
+              resources:
+                requests: { cpu: 50m, memory: 32Mi }
+                limits: { memory: 128Mi }
+              volumeMounts:
+                - { name: script, mountPath: /scripts, readOnly: true }
+                - { name: backups, mountPath: /backups }
+          volumes:
+            - name: script
+              configMap: { name: backup }
+            - name: backups
+              persistentVolumeClaim: { claimName: backups }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backups
+  namespace: cameraview
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: { storage: 1Gi }

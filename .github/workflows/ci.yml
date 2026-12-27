@@ -160,6 +160,11 @@ jobs:
           scripts/test-video.sh http://localhost:8080
           scripts/test-ptz.sh http://localhost:8080
           scripts/test-monitoring.sh
+          scripts/test-backup.sh http://localhost:8080
+
+      # Fails when a model was changed without a migration.
+      - name: Database matches the models
+        run: kubectl -n cameraview exec deployment/backend -- alembic check
 
       - name: Show cluster state
         if: failure()

@@ -28,6 +28,10 @@ LAST_CAMERA_CHECK = Gauge(
     "cameraview_last_camera_check_timestamp_seconds",
     "When the background check of all cameras last finished",
 )
+LAST_BACKUP = Gauge(
+    "cameraview_last_backup_timestamp_seconds",
+    "When the last database backup was made and tested, 0 if there is none",
+)
 
 
 def record_camera_check(states: dict[tuple[int, str], bool]) -> None:

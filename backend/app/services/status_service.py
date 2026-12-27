@@ -5,12 +5,13 @@ from datetime import datetime, timezone
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.metrics import record_camera_check
+from app.core.metrics import LAST_BACKUP, record_camera_check
 from app.db.session import SessionLocal
+from app.models.activity_event import ActivityEvent
 from app.models.camera import Camera
 from app.models.camera_status import CameraStatus
 from app.services.activity_service import log_event
@@ -154,6 +155,14 @@ def ensure_status_rows_for_all_cameras(db: Session) -> None:
         get_or_create_status(db=db, camera_id=camera.id)
 
 
+def _last_backup_time(db: Session) -> float:
+    # The backup job writes this entry after it has restored the new backup once.
+    newest = db.scalar(
+        select(func.max(ActivityEvent.created_at)).where(ActivityEvent.event_type == "backup.created")
+    )
+    return newest.timestamp() if newest else 0
+
+
 def _poll_camera_status_once() -> None:
     with SessionLocal() as db:
         cameras = db.scalars(select(Camera).where(Camera.is_active.is_(True))).all()
@@ -163,6 +172,7 @@ def _poll_camera_status_once() -> None:
             states[(camera.id, camera.name)] = status_obj.status == STATUS_ONLINE
         db.commit()
         record_camera_check(states)
+        LAST_BACKUP.set(_last_backup_time(db))
         try_sync_media_paths(db)
 
 
