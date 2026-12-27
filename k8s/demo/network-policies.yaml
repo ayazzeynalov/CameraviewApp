@@ -1,0 +1,37 @@
+# The only camera inside the cluster needs its own permission, because the rule for
+# cameras excludes the addresses of the cluster.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: demo-camera
+  namespace: cameraview
+spec:
+  podSelector:
+    matchLabels: { app: demo-camera }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: [backend, status-worker, mediamtx] }
+      ports:
+        - port: 8554
+        - port: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: use-demo-camera
+  namespace: cameraview
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [backend, status-worker, mediamtx] }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app: demo-camera }
+      ports:
+        - port: 8554
+        - port: 8000

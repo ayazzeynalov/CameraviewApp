@@ -1,0 +1,172 @@
+# Nothing is allowed unless it is listed here. The namespace also holds the secrets and
+# the pictures of a home, so a single broken part should not reach everything else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-everything
+  namespace: cameraview
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: cameraview
+spec:
+  podSelector:
+    matchExpressions:
+      # These two never look up a name.
+      - { key: app, operator: NotIn, values: [postgres, frontend] }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+# From the ingress controller to the three parts that answer browsers.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: frontend
+  namespace: cameraview
+spec:
+  podSelector:
+    matchLabels: { app: frontend }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+      ports:
+        - port: 3000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend
+  namespace: cameraview
+spec:
+  podSelector:
+    matchLabels: { app: backend }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+      ports:
+        - port: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mediamtx
+  namespace: cameraview
+spec:
+  podSelector:
+    matchLabels: { app: mediamtx }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+      ports:
+        - port: 8888
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: [backend, status-worker] }
+      ports:
+        - port: 9997
+        - port: 8554
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+  namespace: cameraview
+spec:
+  podSelector:
+    matchLabels: { app: postgres }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: [backend, status-worker, backup] }
+      ports:
+        - port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: use-postgres
+  namespace: cameraview
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [backend, status-worker, backup] }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app: postgres }
+      ports:
+        - port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: use-mediamtx
+  namespace: cameraview
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [backend, status-worker] }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app: mediamtx }
+      ports:
+        - port: 9997
+        - port: 8554
+---
+# Cameras can be anywhere in the home network and use any port. What must not work is a
+# "camera" whose address leads back into the cluster or to a cloud metadata service.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: use-cameras
+  namespace: cameraview
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [backend, status-worker, mediamtx] }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.42.0.0/16 # pods, default of k3s
+              - 10.43.0.0/16 # services, default of k3s
+              - 169.254.0.0/16
+      # Every port except 6443 and 10250. The nodes answer there for Kubernetes itself,
+      # and their addresses look like any other address in a home network.
+      ports:
+        - { protocol: TCP, port: 1, endPort: 6442 }
+        - { protocol: TCP, port: 6444, endPort: 10249 }
+        - { protocol: TCP, port: 10251, endPort: 65535 }

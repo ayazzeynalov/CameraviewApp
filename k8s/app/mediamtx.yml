@@ -32,6 +32,10 @@ rtsp: true
 rtspAddress: :8554
 rtspTransports: [tcp]
 
+# Video over TCP. With UDP, the camera would have to reach back into the container.
+pathDefaults:
+  rtspTransport: tcp
+
 rtmp: false
 srt: false
 webrtc: false

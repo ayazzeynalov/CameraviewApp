@@ -365,6 +365,12 @@ With Docker Compose:
 docker compose exec postgres pg_dump -U postgres --format=custom camera_monitor > backup.dump
 ```
 
+### Network rules
+
+Every connection inside the namespace is forbidden unless `network-policies.yaml` allows it. The frontend cannot reach the database, for example, and a camera address that points back into the cluster leads nowhere. `scripts/test-network.sh` tries such connections from inside the pods.
+
+The rules assume the address ranges of k3s (`10.42.0.0/16` and `10.43.0.0/16`). In another cluster they have to be adapted.
+
 Good to know:
 
 - `terraform.tfstate` contains the secrets in plain text. It is ignored by Git and must stay that way.

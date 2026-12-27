@@ -5,3 +5,4 @@ kind: Kustomization
 resources:
   - ../app
   - demo-camera.yaml
+  - network-policies.yaml
