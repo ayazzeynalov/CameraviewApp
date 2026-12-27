@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
-import { Manrope } from "next/font/google";
+import localFont from "next/font/local";
 import type { ReactNode } from "react";
 
 import "./globals.css";
 
-const manrope = Manrope({
-  subsets: ["latin"],
+// Kept in the repository so that the build does not depend on Google Fonts.
+const manrope = localFont({
+  src: "./fonts/Manrope-Variable.woff2",
+  weight: "200 800",
   variable: "--font-sans",
-  display: "swap",
-  weight: ["400", "500", "600", "700", "800"]
+  display: "swap"
 });
 
 export const metadata: Metadata = {
