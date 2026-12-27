@@ -5,6 +5,9 @@ import logging
 import signal
 from contextlib import suppress
 
+from prometheus_client import start_http_server
+
+from app.core.metrics import WORKER_METRICS_PORT
 from app.services.startup_service import initialize_database
 from app.services.status_service import poll_camera_status_loop
 
@@ -29,4 +32,5 @@ async def run() -> None:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     initialize_database()
+    start_http_server(WORKER_METRICS_PORT)
     asyncio.run(run())
