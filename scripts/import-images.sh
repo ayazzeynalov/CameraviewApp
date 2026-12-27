@@ -6,7 +6,7 @@
 set -euo pipefail
 
 cluster="${CLUSTER:-cameraview}"
-[ "$#" -gt 0 ] || set -- cameraview-backend:dev cameraview-frontend:dev
+[ "$#" -gt 0 ] || set -- cameraview-backend:dev cameraview-frontend:dev cameraview-demo-camera:dev
 
 nodes=$(docker ps --filter "label=k3d.cluster=$cluster" --format '{{.Label "k3d.role"}} {{.Names}}' |
   awk '$1 == "server" || $1 == "agent" { print $2 }')
