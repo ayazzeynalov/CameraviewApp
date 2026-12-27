@@ -45,6 +45,8 @@ services:
       DEFAULT_PASSWORD: ${DEFAULT_PASSWORD:-change-me-now}
       SNAPSHOT_DIR: /app/storage/snapshots
       MEDIA_HLS_BASE_URL: /hls
+      MEDIA_API_URL: http://mediamtx:9997
+      MEDIA_API_PASSWORD: ${MEDIA_API_PASSWORD:?add MEDIA_API_PASSWORD to .env, see .env.example}
       CAMERA_STATUS_CHECK_INTERVAL_SECONDS: ${CAMERA_STATUS_CHECK_INTERVAL_SECONDS:-30}
       ONVIF_CREDENTIAL_KEY: ${ONVIF_CREDENTIAL_KEY}
     volumes:
@@ -81,13 +83,23 @@ services:
 
   mediamtx:
     image: bluenviron/mediamtx:1.23.0
+    environment:
+      MTX_AUTHINTERNALUSERS_1_PASS: ${MEDIA_API_PASSWORD:?add MEDIA_API_PASSWORD to .env, see .env.example}
     volumes:
-      - ./infra/mediamtx/mediamtx.yml:/mediamtx.yml:ro
+      - ./k8s/app/mediamtx.yml:/mediamtx.yml:ro
     expose:
       - "8554"
       - "8888"
-      - "8889"
       - "9997"
+    restart: unless-stopped
+
+  # A virtual camera for trying the application: docker compose --profile demo up
+  demo-camera:
+    build:
+      context: ./tools/demo-camera
+    profiles: [demo]
+    expose:
+      - "8554"
     restart: unless-stopped
 
 volumes:

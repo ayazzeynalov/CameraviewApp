@@ -22,6 +22,11 @@ resource "random_password" "db" {
   special = false
 }
 
+resource "random_password" "media" {
+  length  = 32
+  special = false
+}
+
 resource "random_password" "jwt" { length = 48 }
 resource "random_password" "admin" { length = 20 }
 resource "random_id" "fernet" { byte_length = 32 }
@@ -32,9 +37,10 @@ resource "kubernetes_secret_v1" "backend" {
     namespace = kubernetes_namespace_v1.app.metadata[0].name
   }
   data = {
-    POSTGRES_PASSWORD = random_password.db.result
-    SECRET_KEY        = random_password.jwt.result
-    DEFAULT_PASSWORD  = random_password.admin.result
+    POSTGRES_PASSWORD  = random_password.db.result
+    SECRET_KEY         = random_password.jwt.result
+    DEFAULT_PASSWORD   = random_password.admin.result
+    MEDIA_API_PASSWORD = random_password.media.result
     # Fernet needs padded base64, and b64_url leaves the padding out.
     ONVIF_CREDENTIAL_KEY = "${random_id.fernet.b64_url}="
   }
