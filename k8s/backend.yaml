@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: cameraview
+spec:
+  # One replica: every backend process also polls the cameras in the background
+  # (poll_camera_status_loop), so a second one would do all of that work twice.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: backend }
+  template:
+    metadata:
+      labels: { app: backend }
+    spec:
+      # Without this, the "postgres" service injects POSTGRES_PORT=tcp://...,
+      # and the backend fails at startup because it expects a number there.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: backend
+          image: cameraview-backend:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef: { name: backend }
+          env:
+            - { name: POSTGRES_SERVER, value: postgres }
+            - { name: CORS_ORIGINS, value: "http://localhost:8080" }
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 384Mi }
+          volumeMounts:
+            - { name: snapshots, mountPath: /app/storage/snapshots }
+      volumes:
+        # Snapshots do not survive the pod. Cameras and users live in PostgreSQL.
+        - name: snapshots
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: cameraview
+spec:
+  selector: { app: backend }
+  ports:
+    - port: 8000
