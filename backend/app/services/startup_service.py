@@ -1,15 +1,20 @@
+import logging
 from pathlib import Path
 
-from sqlalchemy import select, text
+from sqlalchemy import Text, select, text, type_coerce, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.passwords import get_password_hash
 from app.db.base import Base
 from app.db.session import engine
+from app.db.types import ENCRYPTED_PREFIX
+from app.models.camera import Camera
 from app.models.user import User
 from app.services.activity_service import log_event
 from app.services.status_service import ensure_status_rows_for_all_cameras
+
+logger = logging.getLogger(__name__)
 
 # Any number works, as long as every process uses the same one.
 STARTUP_LOCK_ID = 20261227
@@ -38,9 +43,22 @@ def ensure_default_user(db: Session) -> None:
     )
 
 
+def encrypt_camera_addresses(db: Session) -> None:
+    """Encrypts addresses that an older version stored as plain text."""
+    stored = type_coerce(Camera.rtsp_url, Text)
+    rows = db.execute(
+        select(Camera.id, stored).where(~stored.startswith(ENCRYPTED_PREFIX, autoescape=True))
+    ).all()
+    for camera_id, address in rows:
+        db.execute(update(Camera).where(Camera.id == camera_id).values(rtsp_url=address))
+    if rows:
+        logger.info("Encrypted the addresses of %d cameras", len(rows))
+
+
 def run_startup_tasks(db: Session) -> None:
     ensure_snapshot_directory()
     ensure_default_user(db)
+    encrypt_camera_addresses(db)
     ensure_status_rows_for_all_cameras(db)
 
 

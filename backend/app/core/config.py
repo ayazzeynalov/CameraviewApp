@@ -2,6 +2,7 @@ import json
 from functools import lru_cache
 from typing import Annotated
 
+from cryptography.fernet import Fernet
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
@@ -50,7 +51,19 @@ class Settings(BaseSettings):
     # Turn off where app.worker does the polling, so that the API can be scaled.
     camera_status_polling_enabled: bool = True
 
+    # Encrypts the ONVIF passwords and the camera addresses. Without this key, both are lost.
     onvif_credential_key: str = Field(..., alias="ONVIF_CREDENTIAL_KEY")
+
+    @field_validator("onvif_credential_key")
+    @classmethod
+    def check_onvif_credential_key(cls, value: str) -> str:
+        try:
+            Fernet(value)
+        except ValueError:
+            raise ValueError(
+                "not a Fernet key. Create one with: openssl rand -base64 32 | tr '+/' '-_'"
+            ) from None
+        return value
 
     @field_validator("cors_origins", mode="before")
     @classmethod
