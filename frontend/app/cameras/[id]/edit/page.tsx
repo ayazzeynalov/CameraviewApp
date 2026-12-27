@@ -4,21 +4,22 @@ import AppHeader from "@/components/AppHeader";
 import CameraForm from "@/components/CameraForm";
 
 type EditCameraPageProps = {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 };
 
-export default function EditCameraPage({ params }: EditCameraPageProps) {
-  const cameraId = Number(params.id);
+export default async function EditCameraPage({ params }: EditCameraPageProps) {
+  const { id } = await params;
+  const cameraId = Number(id);
 
   return (
     <>
       <AppHeader
         title="Home Camera Monitor"
-        subtitle={`Edit Camera #${params.id}`}
+        subtitle={`Edit Camera #${id}`}
         actions={
-          <Link className="button secondary" href={`/cameras/${params.id}`}>
+          <Link className="button secondary" href={`/cameras/${id}`}>
             Back to Camera
           </Link>
         }
