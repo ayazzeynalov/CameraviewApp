@@ -25,12 +25,13 @@ MAX_ANSWER_BYTES = 1_000_000
 # Every ONVIF camera answers here. The camera itself tells where its other services are.
 DEVICE_PATH = "/onvif/device_service"
 
-DEVICE = "http://www.onvif.org/ver10/device/wsdl"
-MEDIA = "http://www.onvif.org/ver10/media/wsdl"
-PTZ = "http://www.onvif.org/ver20/ptz/wsdl"
-SCHEMA = "http://www.onvif.org/ver10/schema"
-SOAP = "http://www.w3.org/2003/05/soap-envelope"
-WSS = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss"
+# These are names from the standards, not addresses that anything connects to.
+DEVICE = "http://www.onvif.org/ver10/device/wsdl"  # NOSONAR
+MEDIA = "http://www.onvif.org/ver10/media/wsdl"  # NOSONAR
+PTZ = "http://www.onvif.org/ver20/ptz/wsdl"  # NOSONAR
+SCHEMA = "http://www.onvif.org/ver10/schema"  # NOSONAR
+SOAP = "http://www.w3.org/2003/05/soap-envelope"  # NOSONAR
+WSS = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss"  # NOSONAR
 
 
 class OnvifError(RuntimeError):
@@ -171,7 +172,9 @@ class OnvifClient:
         now = datetime.now(timezone.utc) + self._clock_offset
         # Some cameras accept only this form, not "+00:00" and no fractions of a second.
         created = now.replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
-        digest = hashlib.sha1(nonce + created.encode() + self._password.encode()).digest()
+        # WS-Security prescribes SHA-1. The random nonce keeps every digest different, and
+        # a camera would not understand anything stronger.
+        digest = hashlib.sha1(nonce + created.encode() + self._password.encode()).digest()  # NOSONAR
         return (
             f'<s:Header><Security xmlns="{WSS}-wssecurity-secext-1.0.xsd"><UsernameToken>'
             f"<Username>{escape(self._username)}</Username>"

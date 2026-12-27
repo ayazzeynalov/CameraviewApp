@@ -27,21 +27,22 @@ FULL_SPEED = 1.0
 # A real camera also stops on its own when nobody sends a stop.
 DEFAULT_TIMEOUT_SECONDS = 5
 
+# Names from the standards, not addresses that anything connects to.
 NS = {
-    "s": "http://www.w3.org/2003/05/soap-envelope",
-    "ter": "http://www.onvif.org/ver10/error",
-    "tt": "http://www.onvif.org/ver10/schema",
-    "tds": "http://www.onvif.org/ver10/device/wsdl",
-    "trt": "http://www.onvif.org/ver10/media/wsdl",
-    "tptz": "http://www.onvif.org/ver20/ptz/wsdl",
-    "wsse": "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd",
-    "wsu": "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd",
+    "s": "http://www.w3.org/2003/05/soap-envelope",  # NOSONAR
+    "ter": "http://www.onvif.org/ver10/error",  # NOSONAR
+    "tt": "http://www.onvif.org/ver10/schema",  # NOSONAR
+    "tds": "http://www.onvif.org/ver10/device/wsdl",  # NOSONAR
+    "trt": "http://www.onvif.org/ver10/media/wsdl",  # NOSONAR
+    "tptz": "http://www.onvif.org/ver20/ptz/wsdl",  # NOSONAR
+    "wsse": "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd",  # NOSONAR
+    "wsu": "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd",  # NOSONAR
 }
 DIGEST_TYPE = (
-    "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0"
+    "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0"  # NOSONAR
     "#PasswordDigest"
 )
-SPACES = "http://www.onvif.org/ver10/tptz"
+SPACES = "http://www.onvif.org/ver10/tptz"  # NOSONAR
 
 SERVICES = {
     "tds": "/onvif/device_service",
@@ -133,7 +134,8 @@ class Login:
             # TypeError: a time without a zone.
             return False
 
-        expected = hashlib.sha1(nonce + created_text.encode() + PASSWORD.encode()).digest()
+        # WS-Security prescribes SHA-1 here.
+        expected = hashlib.sha1(nonce + created_text.encode() + PASSWORD.encode()).digest()  # NOSONAR
         if (
             not nonce
             or token.findtext("wsse:Username", "", NS) != USERNAME
@@ -310,7 +312,8 @@ def start_onvif_server(service: OnvifService) -> ThreadingHTTPServer:
             if not length.isdecimal() or int(length) > MAX_REQUEST_BYTES:
                 self.send_error(413)
                 return
-            base_url = f"http://{escape(self.headers.get('Host', ''))}"
+            # Cameras answer ONVIF over plain HTTP, and so does this one.
+            base_url = f"http://{escape(self.headers.get('Host', ''))}"  # NOSONAR
             status = 200
             try:
                 answer = service.answer(self.path, base_url, self.rfile.read(int(length)))

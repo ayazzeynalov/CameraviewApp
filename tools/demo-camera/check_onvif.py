@@ -82,9 +82,11 @@ def login_accepted(host: str, port: int, *, digest: bool = True, **token) -> boo
     )
     login = UsernameToken("camera", "demo", use_digest=digest, zulu_timestamp=True, **token)
     login.apply(envelope, {})
-    request = Request(f"http://{host}:{port}/onvif/media_service", data=etree.tostring(envelope))
+    # A tool for developers: whoever starts it chooses the address.
+    address = f"http://{host}:{port}/onvif/media_service"  # NOSONAR
+    request = Request(address, data=etree.tostring(envelope))  # NOSONAR
     try:
-        with urlopen(request, timeout=5):
+        with urlopen(request, timeout=5):  # NOSONAR
             return True
     except HTTPError as exc:
         assert b"NotAuthorized" in exc.read()
