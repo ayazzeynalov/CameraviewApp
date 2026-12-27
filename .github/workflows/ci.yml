@@ -123,7 +123,7 @@ jobs:
           for image in backend frontend; do
             docker load --input "images/$image.tar.gz"
           done
-          k3d image import cameraview-backend:dev cameraview-frontend:dev -c cameraview
+          scripts/import-images.sh
 
       - name: Create platform with Terraform
         working-directory: infra/terraform

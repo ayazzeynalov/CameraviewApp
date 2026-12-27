@@ -303,7 +303,7 @@ terraform -chdir=infra/terraform apply
 
 docker build -t cameraview-backend:dev backend
 docker build -t cameraview-frontend:dev frontend
-k3d image import cameraview-backend:dev cameraview-frontend:dev -c cameraview
+scripts/import-images.sh
 kubectl apply -f k8s/
 ```
 

@@ -152,3 +152,13 @@ This one was not planned. While other containers kept the CPU busy, the frontend
 **Symptom:** short 502 errors during a rollout, although every pod is healthy. With constant requests during two restarts, 54 of 1788 API requests failed.
 
 **Repair:** a `preStop` pause of five seconds. The pod keeps answering until the ingress has stopped using it. The same measurement then showed no failed requests out of 1897.
+
+## 10. Image import that only claims to work
+
+**Cause:** `k3d image import` copies images through a helper container. Once in CI, that container was not ready, both nodes answered `no such file or directory`, and k3d still printed `Successfully imported` and returned success.
+
+**Symptom:** the import step is green, and the next step waits until it times out. All application pods are in `ImagePullBackOff`, while PostgreSQL runs, because its image comes from a registry.
+
+**Found with:** the pod status in the CI log, then the lines marked `ERRO` in the import step before it
+
+**Repair:** `scripts/import-images.sh` imports without the helper container, checks on every node that exactly these images arrived, and tries again if not. Starting the job again would have hidden the problem instead of solving it.
