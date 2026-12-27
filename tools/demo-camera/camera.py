@@ -1,10 +1,16 @@
-"""Runs the virtual camera: draws frames, encodes them, and serves them over RTSP."""
+"""Runs the virtual camera: draws frames, encodes them, and serves them over RTSP.
 
+An ONVIF service next to it lets clients turn the camera and zoom.
+"""
+
+import os
 import signal
 import subprocess
 import sys
 import time
+from datetime import timedelta
 
+from onvif_server import PORT, OnvifService, start_onvif_server
 from scene import FRAME, View, draw_background, render
 
 FRAMES_PER_SECOND = 10
@@ -27,10 +33,17 @@ def main() -> int:
     encoder = subprocess.Popen(ENCODER, stdin=subprocess.PIPE)
 
     background, view = draw_background(), View()
+    # A clock that is wrong on purpose, to test how clients deal with it.
+    clock_offset = timedelta(seconds=int(os.environ.get("CLOCK_OFFSET_SECONDS", "0")))
+    onvif = OnvifService(view, clock_offset)
+    start_onvif_server(onvif)
+
     print("Virtual camera is running: rtsp://camera:demo@<host>:8554/stream")
+    print(f"ONVIF answers on port {PORT}, with the same user and password")
     next_frame = time.monotonic()
     try:
         while server.poll() is None and encoder.poll() is None:
+            onvif.motor.advance()
             encoder.stdin.write(render(background, view, time.time()))
             next_frame += 1 / FRAMES_PER_SECOND
             time.sleep(max(0.0, next_frame - time.monotonic()))
