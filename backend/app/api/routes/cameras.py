@@ -26,6 +26,7 @@ from app.schemas.camera import (
 from app.schemas.snapshot import SnapshotRead
 from app.schemas.status import CameraStatusRead
 from app.services.activity_service import log_event
+from app.services.media_service import try_sync_media_paths
 from app.services.ptz_service import run_ptz_action
 from app.services.snapshot_service import (
     SnapshotCaptureError,
@@ -197,6 +198,7 @@ def create_camera(
     )
 
     db.commit()
+    try_sync_media_paths(db)
     db.refresh(camera)
     db.refresh(status_obj)
     return _to_camera_read(camera, status_obj)
@@ -248,6 +250,7 @@ def update_camera(
         user_id=current_user.id,
     )
     db.commit()
+    try_sync_media_paths(db)
     db.refresh(camera)
     db.refresh(status_obj)
     return _to_camera_read(camera, status_obj)
@@ -273,6 +276,7 @@ def delete_camera(
 
     db.delete(camera)
     db.commit()
+    try_sync_media_paths(db)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

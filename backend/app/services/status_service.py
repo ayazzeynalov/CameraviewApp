@@ -13,6 +13,7 @@ from app.db.session import SessionLocal
 from app.models.camera import Camera
 from app.models.camera_status import CameraStatus
 from app.services.activity_service import log_event
+from app.services.media_service import try_sync_media_paths
 from app.services.source_service import (
     SOURCE_TYPE_HLS,
     SOURCE_TYPE_RTSP,
@@ -158,6 +159,7 @@ def _poll_camera_status_once() -> None:
         for camera in cameras:
             refresh_camera_status(db=db, camera=camera, emit_events=True)
         db.commit()
+        try_sync_media_paths(db)
 
 
 async def poll_camera_status_loop() -> None:

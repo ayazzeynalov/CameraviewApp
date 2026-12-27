@@ -37,6 +37,10 @@ class Settings(BaseSettings):
 
     snapshot_dir: str = "/app/storage/snapshots"
     media_hls_base_url: str = "/hls"
+    # Control API of MediaMTX. Empty means that no media server is managed.
+    media_api_url: str = ""
+    media_api_username: str = "backend"
+    media_api_password: str = ""
     camera_status_check_interval_seconds: int = 30
     # Turn off where app.worker does the polling, so that the API can be scaled.
     camera_status_polling_enabled: bool = True
