@@ -6,11 +6,11 @@
 set -euo pipefail
 
 cluster="${CLUSTER:-cameraview}"
-[ "$#" -gt 0 ] || set -- cameraview-backend:dev cameraview-frontend:dev cameraview-demo-camera:dev
+[[ "$#" -gt 0 ]] || set -- cameraview-backend:dev cameraview-frontend:dev cameraview-demo-camera:dev
 
 nodes=$(docker ps --filter "label=k3d.cluster=$cluster" --format '{{.Label "k3d.role"}} {{.Names}}' |
   awk '$1 == "server" || $1 == "agent" { print $2 }')
-[ -n "$nodes" ] || { echo "FAIL: no running nodes in cluster '$cluster'" >&2; exit 1; }
+[[ -n "$nodes" ]] || { echo "FAIL: no running nodes in cluster '$cluster'" >&2; exit 1; }
 
 all_present() { # compares image IDs, so an older image under the same tag does not count
   local node image expected
