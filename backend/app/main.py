@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.core.config import get_settings
+from app.core.metrics import install_metrics
 from app.services.startup_service import initialize_database
 from app.services.status_service import poll_camera_status_loop
 
@@ -39,6 +40,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+install_metrics(app)
 
 
 @app.get("/health")

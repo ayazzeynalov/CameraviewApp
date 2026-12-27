@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.metrics import record_camera_check
 from app.db.session import SessionLocal
 from app.models.camera import Camera
 from app.models.camera_status import CameraStatus
@@ -156,9 +157,12 @@ def ensure_status_rows_for_all_cameras(db: Session) -> None:
 def _poll_camera_status_once() -> None:
     with SessionLocal() as db:
         cameras = db.scalars(select(Camera).where(Camera.is_active.is_(True))).all()
+        states = {}
         for camera in cameras:
-            refresh_camera_status(db=db, camera=camera, emit_events=True)
+            status_obj = refresh_camera_status(db=db, camera=camera, emit_events=True)
+            states[(camera.id, camera.name)] = status_obj.status == STATUS_ONLINE
         db.commit()
+        record_camera_check(states)
         try_sync_media_paths(db)
 
 

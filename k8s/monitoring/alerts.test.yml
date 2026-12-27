@@ -1,0 +1,61 @@
+# Run with: promtool test rules alerts.test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 15s
+
+tests:
+  - name: a camera must be gone for a while
+    interval: 30s
+    input_series:
+      - series: 'cameraview_camera_up{camera_id="1", camera="Front Door"}'
+        values: '1x3 0x10'
+    alert_rule_test:
+      - { eval_time: 3m, alertname: CameraOffline, exp_alerts: [] }
+      - eval_time: 6m
+        alertname: CameraOffline
+        exp_alerts:
+          - exp_labels: { severity: warning, camera_id: "1", camera: Front Door }
+            exp_annotations: { summary: Front Door is offline }
+
+  - name: a short interruption stays quiet
+    interval: 30s
+    input_series:
+      - series: 'cameraview_camera_up{camera_id="1", camera="Front Door"}'
+        values: '1x3 0x3 1x10'
+    alert_rule_test:
+      - { eval_time: 8m, alertname: CameraOffline, exp_alerts: [] }
+
+  - name: a working worker is no alert, although the API pods report 0
+    interval: 30s
+    input_series:
+      - series: 'cameraview_last_camera_check_timestamp_seconds{job="status-worker"}'
+        values: '0+30x30'
+      - series: 'cameraview_last_camera_check_timestamp_seconds{job="backend"}'
+        values: '0x30'
+    alert_rule_test:
+      - { eval_time: 14m, alertname: CameraChecksStopped, exp_alerts: [] }
+
+  - name: a stopped worker is noticed
+    interval: 30s
+    input_series:
+      - series: 'cameraview_last_camera_check_timestamp_seconds{job="status-worker"}'
+        values: '0 30 60 60x20'
+    alert_rule_test:
+      - { eval_time: 3m, alertname: CameraChecksStopped, exp_alerts: [] }
+      - eval_time: 8m
+        alertname: CameraChecksStopped
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: The cameras are not being checked any more }
+
+  - name: guessing passwords is noticed, a typo is not
+    interval: 1m
+    input_series:
+      - series: 'cameraview_http_requests_total{method="POST", route="/auth/login", status="401"}'
+        values: '0+1x10 11+20x5'
+    alert_rule_test:
+      - { eval_time: 9m, alertname: ManyFailedLogins, exp_alerts: [] }
+      - eval_time: 14m
+        alertname: ManyFailedLogins
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: More than 10 failed logins within 5 minutes }

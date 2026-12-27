@@ -8,6 +8,7 @@ authInternalUsers:
   - user: any
     permissions:
       - action: read
+      - action: metrics
   # The real password comes from MTX_AUTHINTERNALUSERS_1_PASS.
   - user: backend
     pass: replaced-by-the-environment
@@ -16,6 +17,9 @@ authInternalUsers:
 
 api: true
 apiAddress: :9997
+
+metrics: true
+metricsAddress: :9998
 
 hls: true
 hlsAddress: :8888

@@ -1,0 +1,22 @@
+# Headless services: DNS returns the address of every pod instead of one shared address.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-metrics
+  namespace: cameraview
+spec:
+  clusterIP: None
+  selector: { app: backend }
+  ports:
+    - port: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: status-worker-metrics
+  namespace: cameraview
+spec:
+  clusterIP: None
+  selector: { app: status-worker }
+  ports:
+    - port: 9100

@@ -27,6 +27,8 @@ spec:
           image: cameraview-backend:dev
           imagePullPolicy: IfNotPresent
           command: ["python", "-m", "app.worker"]
+          ports:
+            - { name: metrics, containerPort: 9100 }
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }

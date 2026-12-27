@@ -326,6 +326,24 @@ scripts/test-video.sh          # video, with and without a login
 
 After rebuilding an image under the same tag, import it again and run `kubectl -n cameraview rollout restart deployment`.
 
+### Monitoring
+
+```bash
+kubectl apply -k k8s/monitoring
+kubectl -n cameraview port-forward service/grafana 3001:3000
+terraform -chdir=infra/terraform output -raw grafana_password
+```
+
+Open `http://localhost:3001` and log in as `admin`. The dashboard shows the cameras over time, requests, response times, failed logins and memory. Prometheus raises an alert when
+
+- a camera is offline for three minutes,
+- the background checks stop,
+- somebody tries many passwords,
+- more than 5% of the requests fail,
+- a part of the application does not answer.
+
+The rules are in `k8s/monitoring/alerts.yml`, and `alerts.test.yml` tests them.
+
 Good to know:
 
 - `terraform.tfstate` contains the secrets in plain text. It is ignored by Git and must stay that way.
