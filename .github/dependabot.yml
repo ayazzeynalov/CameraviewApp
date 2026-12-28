@@ -19,6 +19,11 @@ updates:
   - package-ecosystem: docker
     directories: [/backend, /frontend, /tools/demo-camera]
     schedule: { interval: monthly }
+    # New Python and Node versions are a decision of their own: not every package has
+    # ready-made builds for them on the first day.
+    ignore:
+      - { dependency-name: python, update-types: ["version-update:semver-major", "version-update:semver-minor"] }
+      - { dependency-name: node, update-types: ["version-update:semver-major"] }
     groups:
       images: { patterns: ["*"] }
   - package-ecosystem: terraform

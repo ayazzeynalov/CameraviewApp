@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Each case below was caused on purpose in the local k3d cluster, diagnosed and repaired. The output is from those runs.
+The first seven cases were caused on purpose in the local k3d cluster. The others happened on their own while the project grew. The output is from those runs.
 
 Start with these commands:
 
@@ -162,3 +162,43 @@ This one was not planned. While other containers kept the CPU busy, the frontend
 **Found with:** the pod status in the CI log, then the lines marked `ERRO` in the import step before it
 
 **Repair:** `scripts/import-images.sh` imports without the helper container, checks on every node that exactly these images arrived, and tries again if not. Starting the job again would have hidden the problem instead of solving it.
+
+## 11. An alert that was wrong
+
+**Symptom:** the alert `CameraChecksStopped` fired although the cameras were checked every 30 seconds.
+
+**Found with:** the raw metric in Prometheus. It had three entries: one from the status worker with the right time, and one from each API pod with the value 0. The API contains the same code and therefore reports the same metric, but it never checks a camera.
+
+**Repair:** the rule looks at the newest value of all, `max(...)`. A test in `alerts.test.yml` contains the API pods with 0.
+
+## 12. Grafana is healthy, but shows nothing
+
+**Symptom:** all pods were ready and Grafana's health check said "ok", but every panel was empty.
+
+**Found with:** asking Grafana for data instead of for its health. The answer was `Plugin not registered`: the smaller "slim" image comes without the Prometheus data source.
+
+**Repair:** the complete image, and a test that reads a value the way the dashboard does. "It answers" and "it works" are two different things.
+
+## 13. A camera address that led to the Kubernetes API
+
+**Symptom:** none. A test of the network rules tried what an attacker would try, and one connection succeeded.
+
+**Cause:** the rules excluded the address ranges of pods and services. But the address of the Kubernetes API is translated to the address of a node, and that looks like any device in a home network.
+
+**Repair:** the ports of the Kubernetes API and of the kubelet are excluded as well.
+
+## 14. New pods without a network
+
+**Symptom:** after the network rules were introduced, the backup job failed three times in a row with `Connection refused`, although the database was running.
+
+**Cause:** a new pod is included in the rules only after a few seconds. A program that connects at once and gives up at once never gets through.
+
+**Repair:** the backup and the backend wait for the database.
+
+## 15. A restore that could not finish
+
+**Symptom:** in CI, the restore stopped at the last step: `database "camera_monitor" is being accessed by other users`.
+
+**Cause:** the script stopped the backend and the status worker, but not the motion detector, which was new.
+
+**Repair:** the script stops it too, and closes connections that are left. The exchange of the two databases happens in one transaction, so a failure in the middle changes nothing. This is why the emergency is practised in CI and not only written down.

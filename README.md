@@ -1,299 +1,93 @@
-# Home Camera Monitor (Personal MVP)
+# Home Camera Monitor
 
-A personal, single-user home camera monitoring web app.
+A self-hosted dashboard for the cameras in one home. It shows live video in the browser, notices motion, moves cameras that can turn, and keeps everything on your own machine.
 
-This project is designed for one house, a few IP cameras, and local browser access from phone and desktop. It is intentionally simple and practical: no multi-tenant SaaS complexity.
+![Dashboard with one camera online](docs/images/dashboard.png)
 
-## 1) Project Overview
+I started it as a small Docker Compose project and then used it to learn how to run an application properly: Kubernetes, Terraform, CI, monitoring, backups and security. It is a personal project. It runs on a local cluster, not in production.
 
-This MVP lets you:
-- Sign in with username/password
-- Manage cameras (create/read/update/delete)
-- View camera online/offline status
-- Open camera details with stream info, PTZ controls, and snapshots
-- Use it from desktop and mobile browsers
+## What it does
 
-## 2) Architecture Summary
+- Live video in every current browser, with a delay of one to two seconds
+- Motion detection with a snapshot, and optionally a message to a phone
+- Pan, tilt and zoom over ONVIF
+- Snapshots, camera status and a list of what happened
+- One user, whose login also protects the video
 
-- `Nginx`: single public entrypoint (port 80 by default)
-- `Next.js`: frontend UI
-- `FastAPI`: backend API + auth + camera logic
-- `PostgreSQL`: application data
-- `MediaMTX`: media server for HLS/RTSP paths
-- `Docker Compose`: local orchestration
+No camera at hand? The project contains a virtual one: a small drawn scene with RTSP and ONVIF, where a visitor walks to the door once a minute.
 
-Request flow:
-- Browser -> Nginx
-- Nginx routes:
-  - `/` -> frontend
-  - `/api/*` -> backend
-  - `/hls/*` -> MediaMTX HLS
+![Camera page with live video, controls and status](docs/images/camera.png)
 
-## 3) Folder Structure (Summary)
+<img src="docs/images/camera-phone.png" alt="The same page on a phone" width="300">
 
-```text
-.
-├─ backend/
-│  ├─ app/
-│  │  ├─ api/
-│  │  ├─ core/
-│  │  ├─ db/
-│  │  ├─ models/
-│  │  ├─ schemas/
-│  │  └─ services/
-│  ├─ Dockerfile
-│  ├─ requirements.txt
-│  └─ .env.example
-├─ frontend/
-│  ├─ app/
-│  ├─ components/
-│  ├─ lib/
-│  ├─ Dockerfile
-│  └─ .env.example
-├─ infra/
-│  ├─ nginx/nginx.conf
-│  └─ terraform/
-├─ k8s/
-├─ scripts/
-├─ tools/demo-camera/
-├─ storage/snapshots/
-├─ docker-compose.yml
-├─ .env.example
-└─ README.md
+## How it works
+
+```mermaid
+flowchart LR
+  browser([Browser]) --> proxy[Nginx or Traefik]
+  proxy --> frontend[Frontend<br/>Next.js]
+  proxy --> backend[Backend<br/>FastAPI]
+  proxy -- "video, after a login check" --> media[MediaMTX]
+  backend --> db[(PostgreSQL)]
+  worker[Status worker] --> db
+  motion[Motion detector] --> db
+  motion --> media
+  worker -- "keeps the camera list in step" --> media
+  media -- RTSP --> camera([Cameras])
+  backend -- ONVIF --> camera
 ```
 
-## 4) Required Tools / Prerequisites
+The browser never talks to a camera. MediaMTX connects to it when somebody is watching and turns the stream into HLS. Before every video request, the proxy asks the backend whether the visitor is logged in.
 
-Install:
-- Docker Desktop (or Docker Engine + Compose plugin)
-- `docker compose` command available
+The status worker and the motion detector use the same image as the backend with another command. They run once, while the backend can run several times. With Docker Compose, the backend does the work of the status worker itself.
 
-Optional but useful:
-- Python 3 (for quick secret/key generation commands below)
+| Folder | Content |
+|---|---|
+| `backend/` | API, status worker, motion detector, database migrations, tests |
+| `frontend/` | Next.js application |
+| `e2e/` | Browser tests |
+| `k8s/` | Manifests: `app`, `demo` with the virtual camera, `monitoring` |
+| `infra/terraform/` | Namespace, secrets and PostgreSQL in the cluster |
+| `infra/azure/` | A separate exercise with one small VM |
+| `scripts/` | Checks and tools for a running installation |
+| `tools/demo-camera/` | The virtual camera |
 
-## 5) Create and Fill `.env` Files
+## Try it with Docker Compose
 
-### Root `.env` (required for Docker Compose)
-
-1. Copy example:
+You need Docker with the Compose plugin.
 
 ```bash
 cp .env.example .env
 ```
 
-2. Generate secure values:
+Fill in `.env`. These two commands create the values:
 
 ```bash
 python3 -c "import secrets; print(secrets.token_urlsafe(48))"
-python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+python3 -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"
 ```
 
-3. Put outputs into `.env`:
-- `SECRET_KEY` = output from first command
-- `ONVIF_CREDENTIAL_KEY` = output from second command
-- `MEDIA_API_PASSWORD` = another value from the first command
-
-4. Set your preferred admin credentials:
-- `DEFAULT_USERNAME`
-- `DEFAULT_PASSWORD`
-
-### Service-level `.env.example` files
-
-- `backend/.env.example`
-- `frontend/.env.example`
-
-These are mainly for running services directly outside Docker. For standard Docker Compose usage, root `.env` is what matters.
-
-## 6) Start with Docker Compose
-
-From project root:
+The first one is for `SECRET_KEY` and, run again, for `MEDIA_API_PASSWORD`. The second one is for `ONVIF_CREDENTIAL_KEY`, which encrypts the addresses and passwords of the cameras. Keep a copy of it. Also choose `DEFAULT_PASSWORD`.
 
 ```bash
-docker compose up --build -d
+docker compose --profile demo up --build -d
 ```
 
-Check status:
+Open `http://localhost`, log in as `admin`, and add a camera:
 
-```bash
-docker compose ps
-```
+| Field | Virtual camera |
+|---|---|
+| Source URL | `rtsp://camera:demo@demo-camera:8554/stream` |
+| ONVIF host and port | `demo-camera`, `8000` |
+| ONVIF user and password | `camera`, `demo` |
 
-Check logs if needed:
+or let `ADMIN_PASSWORD=... scripts/add-demo-camera.sh http://localhost` do it.
 
-```bash
-docker compose logs -f nginx backend frontend postgres mediamtx
-```
+Without `--profile demo`, everything runs except the virtual camera. On Linux, let the backend write to the snapshot folder once: `sudo chown -R 10001 storage/snapshots`.
 
-Stop stack:
+## Run it in Kubernetes
 
-```bash
-docker compose down
-```
-
-## 7) Database Initialization
-
-For this MVP, there is no manual migration step required.
-
-On startup, the backend applies the migrations in `backend/migrations` (Alembic). Databases from older versions are recognised and keep their data.
-
-After changing a model, create a migration and look at it before committing:
-
-```bash
-alembic revision --autogenerate -m "what changes"
-```
-
-If you want to reset everything (including DB volume):
-
-```bash
-docker compose down -v
-docker compose up --build -d
-```
-
-## 8) Default User Creation
-
-On backend startup, a single default user is created automatically if it does not already exist.
-
-Values come from root `.env`:
-- `DEFAULT_USERNAME`
-- `DEFAULT_PASSWORD`
-
-If the user already exists, startup keeps the existing account unchanged.
-
-## 9) Access the App in Browser
-
-Open:
-- `http://localhost` (or `http://localhost:<NGINX_PORT>` if changed)
-
-Login using `DEFAULT_USERNAME` and `DEFAULT_PASSWORD` from your `.env`.
-
-## 10) Add Your First Camera
-
-1. Login
-2. Go to Dashboard -> **Add Camera**
-3. Fill:
-   - Name
-   - Room
-   - RTSP URL (required on create)
-   - Optional ONVIF fields for PTZ
-4. Save
-
-Notes:
-- The backend intentionally redacts RTSP credentials in API responses.
-- In edit mode, existing RTSP URL is not shown for safety; enter a new RTSP URL only if you want to replace it.
-- Status check currently verifies reachability to the RTSP host/port from backend container.
-
-## 11) What Is Fully Working
-
-- Dockerized stack with Nginx as single web entrypoint
-- JWT login flow (`/api/auth/login`, `/api/auth/me`)
-- Frontend protected routes via middleware
-- Camera CRUD (`/api/cameras/*`)
-- Camera status endpoint + background polling loop
-- Snapshot capture with `ffmpeg`, with an optional limit on their age (`SNAPSHOT_RETENTION_DAYS`)
-- Live video in every current browser: the backend adds each camera to MediaMTX, and the player reconnects on its own
-- Video only for signed-in users: the proxy checks the login on every request
-- Pan, tilt and zoom over ONVIF
-- Camera details page with live video, controls and snapshots
-- Responsive UI for desktop and mobile browsers
-
-## 12) Known Limits
-
-- **ONVIF** works over plain HTTP with the WS-Security login. It was tested with the virtual camera and compared with an established ONVIF library, but not with a physical camera yet.
-
-## 13) Practical Next Steps (To Make It Fully Usable at Home)
-
-1. Add HTTPS for home access
-- Terminate TLS in Nginx (self-signed for local testing or proper certs if exposed remotely/VPN).
-
-2. Improve operations hygiene
-- Copy the backups to another machine
-- Add health/alerting (e.g., camera offline notifications)
-
-3. Optional quality improvements
-
----
-
-## 14) Quick Verification Checklist (After Startup)
-
-Use this after:
-
-```bash
-docker compose up --build -d
-```
-
-1. Verify containers are healthy
-- Run:
-  ```bash
-  docker compose ps
-  ```
-- Confirm `nginx`, `frontend`, `backend`, `postgres`, and `mediamtx` are up.
-- Backend should report healthy status.
-
-2. Verify backend health through Nginx
-- Open `http://localhost/health`
-- Expected response:
-  ```json
-  {"status":"ok"}
-  ```
-
-3. Verify login works
-- Open `http://localhost`
-- Login with `DEFAULT_USERNAME` / `DEFAULT_PASSWORD` from `.env`
-- Expected: redirected to Dashboard
-
-4. Add first camera
-- Click **Add Camera**
-- Fill `Name`, `Room`, `RTSP URL`, optional ONVIF fields, then save
-- Expected: redirected to camera details page
-
-5. Verify camera list + status
-- Go back to Dashboard
-- Confirm camera card appears
-- Click **Refresh**
-- Expected: status badge updates (`ONLINE`, `OFFLINE`, or `UNKNOWN`)
-
-6. Verify camera detail data
-- Open the camera card
-- Confirm details page shows:
-  - Status panel with last checked time
-  - Stream info section
-  - PTZ controls
-  - Snapshot section
-
-7. Verify live video
-- The camera details page shows the picture and the word **Live** within a few seconds.
-- No camera at hand? Start the virtual one with `docker compose --profile demo up -d` and add `rtsp://camera:demo@demo-camera:8554/stream`.
-
-8. Verify snapshot flow
-- Click **Take Snapshot**
-- Expected:
-  - New item appears in snapshot list
-  - File appears in `storage/snapshots/` on host
-
-9. Verify pan, tilt and zoom
-- Press a direction. The picture moves a little, and a message confirms it.
-- The virtual camera supports this too: ONVIF host `demo-camera`, port `8000`, user `camera`, password `demo`.
-
-10. Verify persistence across restart
-- Restart stack:
-  ```bash
-  docker compose down
-  docker compose up -d
-  ```
-- Expected:
-  - Cameras still exist (Postgres volume persisted)
-  - Snapshot files remain in `storage/snapshots/`
-
-## 15) Kubernetes, Terraform and CI
-
-The same application also runs in a local Kubernetes cluster (k3d).
-
-- **Terraform** (`infra/terraform/`) owns the platform: namespace, generated secrets, PostgreSQL.
-- **Manifests** (`k8s/`) own the application: backend, frontend, status worker, media server, ingress.
-
-The status worker checks the cameras in the background. It is the backend image with another command (`python -m app.worker`) and runs exactly once, while the API runs in two replicas. With Docker Compose there is no separate worker: the backend does the polling itself, which `CAMERA_STATUS_POLLING_ENABLED=false` turns off.
-
-Requirements: Docker, `kubectl`, `k3d`, `terraform`.
+You need Docker, `kubectl`, `k3d` and `terraform`.
 
 ```bash
 k3d cluster create cameraview --agents 1 -p "8080:80@loadbalancer"
@@ -307,26 +101,32 @@ scripts/import-images.sh
 kubectl apply -k k8s/demo
 ```
 
-Open `http://localhost:8080` and log in as `admin`. The password is generated:
+Open `http://localhost:8080` and log in as `admin` with the generated password:
 
 ```bash
 terraform -chdir=infra/terraform output -raw admin_password
 ```
 
-`k8s/demo` includes a virtual camera, `k8s/app` is the application alone.
+Terraform owns the platform: namespace, secrets, database. The manifests own the application. After building an image again, import it and run `kubectl -n cameraview rollout restart deployment`.
 
-Check a running deployment from the outside:
+### Check it
+
+The scripts test a running installation from the outside, and CI runs all of them:
 
 ```bash
 export ADMIN_PASSWORD=$(terraform -chdir=infra/terraform output -raw admin_password)
-scripts/smoke-test.sh          # ingress, login, database
-scripts/test-status-worker.sh  # background camera checks
-scripts/add-demo-camera.sh     # adds the virtual camera to the dashboard
+scripts/smoke-test.sh          # login and pages
+scripts/test-status-worker.sh  # background checks
+scripts/add-demo-camera.sh     # adds the virtual camera
 scripts/test-video.sh          # video, with and without a login
-scripts/test-ptz.sh            # moves the virtual camera
+scripts/test-ptz.sh            # moves the camera
+scripts/test-motion.sh         # waits for the visitor
+scripts/test-monitoring.sh     # metrics up to Grafana
+scripts/test-network.sh        # connections that must not work
+scripts/test-backup.sh         # loses a camera and restores it
 ```
 
-After rebuilding an image under the same tag, import it again and run `kubectl -n cameraview rollout restart deployment`.
+The last one replaces the database with a backup that is a few seconds old, so use it only on a test cluster.
 
 ### Monitoring
 
@@ -336,28 +136,22 @@ kubectl -n cameraview port-forward service/grafana 3001:3000
 terraform -chdir=infra/terraform output -raw grafana_password
 ```
 
-Open `http://localhost:3001` and log in as `admin`. The dashboard shows the cameras over time, requests, response times, failed logins and memory. Prometheus raises an alert when
+Open `http://localhost:3001` and log in as `admin`.
 
-- a camera is offline for three minutes,
-- the background checks stop,
-- somebody tries many passwords,
-- more than 5% of the requests fail,
-- a part of the application does not answer.
+![Grafana dashboard](docs/images/grafana.jpg)
 
-The rules are in `k8s/monitoring/alerts.yml`, and `alerts.test.yml` tests them.
+Prometheus raises an alert when a camera is offline, the background checks stop, somebody tries many passwords, requests fail, a backup is missing or a part does not answer. The rules in `k8s/monitoring/alerts.yml` have their own tests.
 
 ### Backups
 
-Every night at 03:15 a job saves the database, restores the copy once into a second database, and keeps it only if that worked. The last 14 are kept. The result appears in the activity list, and Prometheus raises an alert after a day without a backup.
+A job saves the database every night at 03:15 and restores the copy once into a second database. Only then does it count. The last 14 are kept.
 
 ```bash
 scripts/restore-backup.sh           # lists the backups
 scripts/restore-backup.sh latest    # replaces the database with the newest one
 ```
 
-`scripts/test-backup.sh` practises the whole emergency, and CI runs it every time.
-
-Two limits: the backups are on the same disk as the database, so copy them somewhere else if they matter. And camera passwords in a backup are encrypted with `ONVIF_CREDENTIAL_KEY`, which is not part of it. Without that key they have to be entered again.
+The backups are on the same disk as the database, so copy them somewhere else if they matter. Camera passwords in a backup are encrypted with `ONVIF_CREDENTIAL_KEY`, which is not part of it. Without that key they have to be entered again.
 
 With Docker Compose:
 
@@ -365,43 +159,57 @@ With Docker Compose:
 docker compose exec postgres pg_dump -U postgres --format=custom camera_monitor > backup.dump
 ```
 
-### Network rules
+## Settings
 
-Every connection inside the namespace is forbidden unless `network-policies.yaml` allows it. The frontend cannot reach the database, for example, and a camera address that points back into the cluster leads nowhere. `scripts/test-network.sh` tries such connections from inside the pods.
+| Variable | Meaning |
+|---|---|
+| `SNAPSHOT_RETENTION_DAYS` | Delete snapshots after this many days, 0 keeps them |
+| `ACTIVITY_RETENTION_DAYS` | The same for the activity list |
+| `NOTIFY_URL` | Receives a short text when something moves or a camera disappears, for example an [ntfy](https://ntfy.sh) topic. Pictures are never sent. |
+| `CAMERA_STATUS_CHECK_INTERVAL_SECONDS` | How often the cameras are checked |
+| `STAY_SIGNED_IN_DAYS` | How long "Stay signed in" lasts, 14 by default |
+| `TRUSTED_PROXY_COUNT` | How many proxies stand in front of the backend. The login limit needs it to see the address of a visitor. |
 
-The rules assume the address ranges of k3s (`10.42.0.0/16` and `10.43.0.0/16`). In another cluster they have to be adapted.
+In Kubernetes, set the address for messages with `terraform apply -var notify_url=...`.
 
-Good to know:
+## Development
 
-- `terraform.tfstate` contains the secrets in plain text. It is ignored by Git and must stay that way.
-- `terraform destroy` removes the namespace, and with it the application, the database and the snapshots.
-- What breaks, how it looks and how to find the cause: [docs/troubleshooting.md](docs/troubleshooting.md).
-- The backend runs as UID 10001. With Docker Compose on Linux, let it write to the snapshot folder once: `sudo chown -R 10001 storage/snapshots`. Docker Desktop on macOS does not need this.
-
-### Azure exercise
-
-`infra/azure/` is separate from the application: a resource group, a network, a firewall and one small VM without a public IP. The VM costs about 0.10 USD per hour, so remove everything right after trying it.
-
-```bash
-az login
-export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
-terraform -chdir=infra/azure init
-terraform -chdir=infra/azure apply
-terraform -chdir=infra/azure destroy
-```
-
-### Tests
+Backend tests:
 
 ```bash
 docker run --rm -v "$PWD/backend:/src" -w /src python:3.12-slim \
   sh -c "pip install -q -r requirements-dev.txt && python -m pytest"
 ```
 
-### CI
+Browser tests, against a running installation with the virtual camera:
 
-`.github/workflows/ci.yml` runs on every pull request and on `main`:
+```bash
+cd e2e
+npm ci
+npm run browser
+BASE_URL=http://localhost:8080 ADMIN_PASSWORD=... npm test
+```
 
-1. `test`: pytest, `terraform fmt -check`, `terraform validate`
-2. `build`: builds both images and fails if Trivy finds HIGH or CRITICAL vulnerabilities that already have a fix
-3. `deploy-test`: creates a temporary k3d cluster, deploys these images and runs the smoke test
-4. `publish` (only `main`): pushes the tested images to GHCR, tagged with the commit SHA
+After changing a package in `backend/requirements.in`, run `scripts/lock-requirements.sh`. After changing a model, create a migration with `alembic revision --autogenerate -m "what changes"` and read it before committing. The backend applies migrations when it starts.
+
+Every pull request goes through CI: search for secrets, tests, image builds with a vulnerability scan, and an installation in a temporary cluster with all the checks above and the browser tests. On `main`, the tested images are published with the commit SHA as tag, a list of their contents and a signed statement about their origin:
+
+```bash
+gh attestation verify oci://ghcr.io/ayazzeynalov/cameraview-backend:<commit> --owner ayazzeynalov
+```
+
+## Good to know
+
+- [SECURITY.md](SECURITY.md): what is protected, how, and what is not
+- [docs/troubleshooting.md](docs/troubleshooting.md): failures that were caused on purpose or by accident, how they looked and how they were found
+- `terraform.tfstate` contains the secrets in plain text. Git ignores it.
+- `terraform destroy` removes the namespace, and with it the database, the snapshots and the backups.
+- The network rules assume the address ranges of k3s. In another cluster they have to be adapted.
+- Behind the load balancer of k3d, all visitors have the same address. The login limit then counts them together, but a browser that logged in before keeps its own count.
+
+## Limits
+
+- There is no HTTPS. In a home network that is a choice; from the internet, use a VPN.
+- ONVIF works over plain HTTP. It was tested with the virtual camera and compared with an established library, but not with a physical camera.
+- The motion detector compares pictures. It does not know what moves, so a tree in the wind can wake it up.
+- Browsers without H.265 cannot play cameras that only send H.265.
