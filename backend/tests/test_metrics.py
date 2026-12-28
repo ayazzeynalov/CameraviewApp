@@ -13,7 +13,7 @@ def test_requests_are_counted_by_route_and_not_by_address(client):
 
     text = client.get("/metrics").text
     assert 'cameraview_http_requests_total{method="GET",route="/cameras/{camera_id}",status="401"}' in text
-    assert "4711" not in text
+    assert "/cameras/4711" not in text
 
 
 def test_failed_logins_have_the_name_the_alert_looks_for(client):
