@@ -18,6 +18,8 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 
+from app.services.source_service import resolve_camera_host
+
 DEFAULT_PORT = 80
 TIMEOUT_SECONDS = 3
 MAX_ANSWER_BYTES = 1_000_000
@@ -197,6 +199,8 @@ class OnvifClient:
         )
         # http.client follows no redirects and uses no proxy: requests go to this camera only.
         try:
+            # A name can lead to an address that is no camera, whatever it says today.
+            resolve_camera_host(self._host, self._port)
             with closing(
                 http.client.HTTPConnection(self._host, self._port, timeout=TIMEOUT_SECONDS)
             ) as connection:

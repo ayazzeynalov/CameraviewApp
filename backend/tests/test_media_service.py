@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
@@ -28,12 +30,18 @@ class FakeMediaServer:
             self.paths[name].update(body)
         elif action == "delete":
             del self.paths[name]
-        return {"pageCount": 1, "items": list(self.paths.values())}
+        # Like the real one, which never shows the login of a source.
+        shown = [
+            {**path, "source": re.sub(r"//[^/@]+@", "//<redacted>:<redacted>@", path.get("source", ""))}
+            for path in self.paths.values()
+        ]
+        return {"pageCount": 1, "items": shown}
 
 
 @pytest.fixture
 def server(monkeypatch):
     fake = FakeMediaServer()
+    monkeypatch.setattr(media_service, "_sent_sources", {})
     monkeypatch.setattr(media_service, "_call_api", fake)
     monkeypatch.setattr(media_service.get_settings(), "media_api_url", "http://media")
     return fake
@@ -69,8 +77,9 @@ def test_active_cameras_get_a_path_that_connects_on_demand(server, db):
     }
 
 
-def test_nothing_is_sent_when_nothing_changed(server, db):
-    add_camera(db)
+@pytest.mark.parametrize("login", ["", "user:secret@"])
+def test_nothing_is_sent_when_nothing_changed(server, db, login):
+    add_camera(db, rtsp_url=f"rtsp://{login}10.0.0.5/live")
     media_service.sync_media_paths(db)
     server.calls.clear()
 
@@ -91,6 +100,17 @@ def test_changed_and_deleted_cameras_are_followed(server, db):
 
     assert media_service.sync_media_paths(db) == {"added": 0, "updated": 1, "removed": 1}
     assert [path["source"] for path in server.paths.values()] == ["rtsp://10.0.0.9/live"]
+
+
+def test_a_new_camera_password_is_passed_on(server, db):
+    camera = add_camera(db, rtsp_url="rtsp://user:old@10.0.0.5/live")
+    media_service.sync_media_paths(db)
+
+    camera.rtsp_url = "rtsp://user:new@10.0.0.5/live"
+    db.commit()
+
+    assert media_service.sync_media_paths(db)["updated"] == 1
+    assert [path["source"] for path in server.paths.values()] == ["rtsp://user:new@10.0.0.5/live"]
 
 
 def test_paths_return_after_the_media_server_restarted(server, db):
