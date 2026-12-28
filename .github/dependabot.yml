@@ -1,0 +1,28 @@
+# One collected pull request per month and area. Security updates come at once.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: pip
+    directory: /backend
+    schedule: { interval: monthly }
+    groups:
+      backend: { patterns: ["*"] }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: monthly }
+    groups:
+      frontend: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directories: [/backend, /frontend, /tools/demo-camera]
+    schedule: { interval: monthly }
+    groups:
+      images: { patterns: ["*"] }
+  - package-ecosystem: terraform
+    directories: [/infra/terraform, /infra/azure]
+    schedule: { interval: monthly }
+    groups:
+      providers: { patterns: ["*"] }
