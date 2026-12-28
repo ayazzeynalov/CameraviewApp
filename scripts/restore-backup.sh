@@ -25,6 +25,8 @@ template["metadata"] = {"name": sys.argv[1], "namespace": "cameraview", "labels"
 json.dump({"apiVersion": "v1", "kind": "Pod", **template}, sys.stdout)' "$pod" |
   k create -f - >/dev/null
 k wait --for=condition=Ready "pod/$pod" --timeout=120s >/dev/null
+k exec "$pod" -- sh -c 'for i in $(seq 1 30); do pg_isready -q && exit 0; sleep 2; done; exit 1' ||
+  { echo "The database does not answer." >&2; exit 1; }
 
 backups=$(k exec "$pod" -- sh -c 'cd /backups && ls -1 camera_monitor-*.dump 2>/dev/null | sort -r' || true)
 [[ -n "$backups" ]] || { echo "There are no backups yet." >&2; exit 1; }

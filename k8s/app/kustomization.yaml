@@ -8,6 +8,7 @@ resources:
   - mediamtx.yaml
   - ingress.yaml
   - backup.yaml
+  - network-policies.yaml
 
 # The generated name contains a hash of the file, so a changed configuration
 # also restarts the pod.

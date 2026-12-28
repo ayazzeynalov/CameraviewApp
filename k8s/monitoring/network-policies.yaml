@@ -1,0 +1,67 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: prometheus
+  namespace: cameraview
+spec:
+  podSelector:
+    matchLabels: { app: prometheus }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: grafana }
+      ports:
+        - port: 9090
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app: backend }
+      ports:
+        - port: 8000
+    - to:
+        - podSelector:
+            matchLabels: { app: status-worker }
+      ports:
+        - port: 9100
+    - to:
+        - podSelector:
+            matchLabels: { app: mediamtx }
+      ports:
+        - port: 9998
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: measured-by-prometheus
+  namespace: cameraview
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [backend, status-worker, mediamtx] }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: prometheus }
+      ports:
+        - port: 8000
+        - port: 9100
+        - port: 9998
+---
+# Nobody connects to Grafana over the network: "kubectl port-forward" enters the pod directly.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: grafana
+  namespace: cameraview
+spec:
+  podSelector:
+    matchLabels: { app: grafana }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app: prometheus }
+      ports:
+        - port: 9090
