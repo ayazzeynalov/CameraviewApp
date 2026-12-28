@@ -46,7 +46,13 @@ app = FastAPI(
 )
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 
-# Only needed when the frontend runs on another origin, as in development.
+install_metrics(app)
+app.add_middleware(
+    SecurityHeadersMiddleware, exempt_paths={"/docs", "/redoc"} if is_development else set()
+)
+
+# Only needed when the frontend runs on another origin, as in development. Added last,
+# so that error answers of the others can be read there too.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -55,12 +61,6 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
-# Added last, so it is the outermost and also covers the answers of the others.
-app.add_middleware(
-    SecurityHeadersMiddleware, exempt_paths={"/docs", "/redoc"} if is_development else set()
-)
-
-install_metrics(app)
 
 
 @app.get("/health")

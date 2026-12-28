@@ -9,10 +9,9 @@ type ActivityFeedProps = {
 };
 
 function formatEventLabel(eventType: string): string {
-  return eventType
-    .split(".")
-    .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
-    .join(" ");
+  // "camera.snapshot_created" becomes "Camera snapshot created".
+  const words = eventType.replace(/[._]/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function severityClass(severity: string): "info" | "warning" | "error" {

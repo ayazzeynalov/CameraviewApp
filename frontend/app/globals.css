@@ -748,6 +748,40 @@ code {
   opacity: 1;
 }
 
+.camera-card-picture {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-md);
+  background: #0e141c;
+}
+
+.camera-card-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.camera-card-picture-note {
+  position: absolute;
+  left: 0.6rem;
+  bottom: 0.6rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: rgba(14, 20, 28, 0.8);
+  color: #eef4fa;
+  font-size: 0.8rem;
+}
+
+.camera-card-no-picture {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: #b9c9d9;
+}
+
 .camera-card-head {
   display: flex;
   align-items: flex-start;
