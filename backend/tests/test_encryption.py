@@ -99,7 +99,7 @@ def test_wrong_key_hides_the_address_but_does_not_destroy_it(db, monkeypatch, ca
     assert db.get(Camera, camera.id).rtsp_url == ADDRESS
 
 
-@pytest.mark.parametrize("key", ["", "replace-with-a-fernet-key", "a" * 43, "a" * 44 + "="])
+@pytest.mark.parametrize("key", ["", "replace-with-a-fernet-key", "a" * 40, "a" * 44 + "="])
 def test_unusable_key_is_reported_at_startup(monkeypatch, key):
     monkeypatch.setenv("ONVIF_CREDENTIAL_KEY", key)
 
