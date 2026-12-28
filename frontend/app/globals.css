@@ -98,7 +98,6 @@ a {
 }
 
 .page {
-  min-height: calc(100vh - 126px);
   padding: var(--space-7) var(--space-5);
 }
 
