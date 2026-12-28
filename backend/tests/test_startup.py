@@ -28,15 +28,15 @@ def test_initialize_database_can_run_repeatedly(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("enabled", [True, False])
-def test_api_polls_cameras_only_when_enabled(monkeypatch, enabled):
+def test_api_does_background_work_only_when_enabled(monkeypatch, enabled):
     started = []
 
-    async def fake_poll_loop():
+    async def fake_jobs():
         started.append(True)
         await asyncio.Event().wait()
 
     monkeypatch.setattr(main, "initialize_database", lambda: None)
-    monkeypatch.setattr(main, "poll_camera_status_loop", fake_poll_loop)
+    monkeypatch.setattr(main, "run_background_jobs", fake_jobs)
     monkeypatch.setattr(main.settings, "camera_status_polling_enabled", enabled)
 
     with TestClient(main.app) as client:

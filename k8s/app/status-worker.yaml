@@ -1,4 +1,4 @@
-# Checks the cameras in the background. Same image as the API, different command.
+# Checks the cameras and removes old snapshots. Same image as the API, different command.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -21,6 +21,7 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
+        fsGroup: 10001
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: status-worker
@@ -37,6 +38,13 @@ spec:
           env:
             - { name: POSTGRES_SERVER, value: postgres }
             - { name: MEDIA_API_URL, value: "http://mediamtx:9997" }
+            - { name: SNAPSHOT_RETENTION_DAYS, value: "90" }
+            - { name: ACTIVITY_RETENTION_DAYS, value: "365" }
           resources:
             requests: { cpu: 50m, memory: 96Mi }
             limits: { memory: 192Mi }
+          volumeMounts:
+            - { name: snapshots, mountPath: /app/storage/snapshots }
+      volumes:
+        - name: snapshots
+          persistentVolumeClaim: { claimName: snapshots }

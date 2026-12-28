@@ -134,7 +134,13 @@ docker compose down
 
 For this MVP, there is no manual migration step required.
 
-On backend startup, tables are created automatically via SQLAlchemy `Base.metadata.create_all(...)`.
+On startup, the backend applies the migrations in `backend/migrations` (Alembic). Databases from older versions are recognised and keep their data.
+
+After changing a model, create a migration and look at it before committing:
+
+```bash
+alembic revision --autogenerate -m "what changes"
+```
 
 If you want to reset everything (including DB volume):
 
@@ -183,7 +189,7 @@ Notes:
 - Frontend protected routes via middleware
 - Camera CRUD (`/api/cameras/*`)
 - Camera status endpoint + background polling loop
-- Snapshot capture with `ffmpeg` and local snapshot file storage
+- Snapshot capture with `ffmpeg`, with an optional limit on their age (`SNAPSHOT_RETENTION_DAYS`)
 - Live video in every current browser: the backend adds each camera to MediaMTX, and the player reconnects on its own
 - Video only for signed-in users: the proxy checks the login on every request
 - Pan, tilt and zoom over ONVIF
@@ -200,12 +206,10 @@ Notes:
 - Terminate TLS in Nginx (self-signed for local testing or proper certs if exposed remotely/VPN).
 
 2. Improve operations hygiene
-- Add backups for Postgres + `storage/snapshots`
-- Add snapshot retention policy and cleanup task
+- Copy the backups to another machine
 - Add health/alerting (e.g., camera offline notifications)
 
 3. Optional quality improvements
-- Add Alembic migrations for controlled schema evolution
 
 ---
 
@@ -341,6 +345,25 @@ Open `http://localhost:3001` and log in as `admin`. The dashboard shows the came
 - a part of the application does not answer.
 
 The rules are in `k8s/monitoring/alerts.yml`, and `alerts.test.yml` tests them.
+
+### Backups
+
+Every night at 03:15 a job saves the database, restores the copy once into a second database, and keeps it only if that worked. The last 14 are kept. The result appears in the activity list, and Prometheus raises an alert after a day without a backup.
+
+```bash
+scripts/restore-backup.sh           # lists the backups
+scripts/restore-backup.sh latest    # replaces the database with the newest one
+```
+
+`scripts/test-backup.sh` practises the whole emergency, and CI runs it every time.
+
+Two limits: the backups are on the same disk as the database, so copy them somewhere else if they matter. And camera passwords in a backup are encrypted with `ONVIF_CREDENTIAL_KEY`, which is not part of it. Without that key they have to be entered again.
+
+With Docker Compose:
+
+```bash
+docker compose exec postgres pg_dump -U postgres --format=custom camera_monitor > backup.dump
+```
 
 Good to know:
 

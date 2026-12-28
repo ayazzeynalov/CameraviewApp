@@ -7,8 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.metrics import install_metrics
+from app.services.background import run_background_jobs
 from app.services.startup_service import initialize_database
-from app.services.status_service import poll_camera_status_loop
 
 settings = get_settings()
 
@@ -21,14 +21,14 @@ async def lifespan(_: FastAPI):
         yield
         return
 
-    status_poll_task = asyncio.create_task(poll_camera_status_loop())
+    background_task = asyncio.create_task(run_background_jobs())
 
     try:
         yield
     finally:
-        status_poll_task.cancel()
+        background_task.cancel()
         with suppress(asyncio.CancelledError):
-            await status_poll_task
+            await background_task
 
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)

@@ -33,6 +33,14 @@ groups:
         annotations:
           summary: "More than 5% of the API requests fail"
 
+      - alert: BackupMissing
+        expr: time() - max(cameraview_last_backup_timestamp_seconds) > 26 * 3600
+        # A new installation gets its first backup during the first night.
+        for: 24h
+        labels: { severity: warning }
+        annotations:
+          summary: "No tested database backup for more than a day"
+
       - alert: TargetDown
         expr: up == 0
         for: 2m
