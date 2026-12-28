@@ -1,0 +1,4 @@
+# The saved login. It opens the dashboard until the session ends.
+.auth/
+playwright-report/
+test-results/

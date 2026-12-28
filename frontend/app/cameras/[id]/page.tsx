@@ -165,7 +165,7 @@ export default function CameraDetailsPage() {
       <main className="page">
         <div className="container monitor-main">
           {loading ? <p className="note">Loading camera...</p> : null}
-          {error ? <p className="error-banner">{error}</p> : null}
+          {error ? <p className="error-banner" role="alert">{error}</p> : null}
 
           {camera ? (
             <>
