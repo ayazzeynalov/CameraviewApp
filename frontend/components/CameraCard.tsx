@@ -18,6 +18,20 @@ export default function CameraCard({ camera, status }: CameraCardProps) {
 
   return (
     <article className="camera-card">
+      <Link className="camera-card-picture" href={`/cameras/${camera.id}`} tabIndex={-1} aria-hidden="true">
+        {camera.latest_snapshot ? (
+          <>
+            <img src={camera.latest_snapshot.file_url} alt="" loading="lazy" />
+            <span className="camera-card-picture-note">
+              {camera.latest_snapshot.trigger === "motion" ? "Motion, " : "Snapshot, "}
+              {new Date(camera.latest_snapshot.created_at).toLocaleString()}
+            </span>
+          </>
+        ) : (
+          <span className="camera-card-no-picture">No picture yet</span>
+        )}
+      </Link>
+
       <div className="camera-card-head">
         <div className="camera-card-title-wrap">
           <h2 className="camera-card-title">{camera.name}</h2>

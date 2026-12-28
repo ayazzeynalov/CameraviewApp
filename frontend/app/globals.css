@@ -9,7 +9,7 @@
 
   --text: #0f1724;
   --text-soft: #425366;
-  --text-faint: #667788;
+  --text-faint: #5b6b7c;
 
   --border: #d6e0ea;
   --border-strong: #b9c9d9;
@@ -17,7 +17,7 @@
   --accent: #255fc8;
   --accent-strong: #1c4fae;
 
-  --success: #1f8755;
+  --success: #1b7a4c;
   --success-soft: #e8f5ee;
   --warning: #996400;
   --warning-soft: #fff5de;
@@ -91,13 +91,13 @@ a {
   transition: all var(--transition-fast);
 }
 
+/* An outline and not a shadow, because the buttons have shadows of their own. */
 :focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .page {
-  min-height: calc(100vh - 126px);
   padding: var(--space-7) var(--space-5);
 }
 
@@ -142,6 +142,16 @@ a {
   color: var(--text-soft);
   font-size: 0.97rem;
   line-height: 1.46;
+}
+
+/* Names of cameras and files can be long and have no spaces where a line could break. */
+.title,
+.subtitle,
+.brand-subtitle,
+.camera-card-title,
+.camera-card-room,
+.activity-item {
+  overflow-wrap: anywhere;
 }
 
 .eyebrow {
@@ -746,6 +756,40 @@ code {
 
 .camera-card:hover::before {
   opacity: 1;
+}
+
+.camera-card-picture {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-md);
+  background: #0e141c;
+}
+
+.camera-card-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.camera-card-picture-note {
+  position: absolute;
+  left: 0.6rem;
+  bottom: 0.6rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: rgba(14, 20, 28, 0.8);
+  color: #eef4fa;
+  font-size: 0.8rem;
+}
+
+.camera-card-no-picture {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: #b9c9d9;
 }
 
 .camera-card-head {

@@ -1,0 +1,17 @@
+{
+  "name": "cameraview-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit",
+    "browser": "playwright install --no-shell chromium",
+    "browser:ci": "playwright install --with-deps --no-shell chromium"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "typescript": "5.8.2"
+  }
+}

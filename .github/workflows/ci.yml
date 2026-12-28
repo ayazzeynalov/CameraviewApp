@@ -122,7 +122,7 @@ jobs:
   deploy-test:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       K3D_VERSION: v5.9.0
       K3D_SHA256: 06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0
@@ -191,6 +191,39 @@ jobs:
       # Fails when a model was changed without a migration.
       - name: Database matches the models
         run: kubectl -n cameraview exec deployment/backend -- alembic check
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install browser tests
+        working-directory: e2e
+        run: |
+          npm ci --ignore-scripts
+          npm run typecheck
+          npm run browser:ci
+
+      # Uses the demo camera that the smoke test has added.
+      - name: Browser tests
+        working-directory: e2e
+        env:
+          BASE_URL: http://localhost:8080
+        run: |
+          ADMIN_PASSWORD=$(terraform -chdir=../infra/terraform output -raw admin_password)
+          echo "::add-mask::$ADMIN_PASSWORD"
+          export ADMIN_PASSWORD
+          npm test
+
+      # The report contains the login of this cluster, which is gone after the job.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: browser-test-report
+          path: e2e/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Show cluster state
         if: failure()

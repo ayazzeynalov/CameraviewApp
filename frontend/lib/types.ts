@@ -27,6 +27,7 @@ export type Camera = {
   has_onvif_credentials: boolean;
   source_type?: "rtsp" | "hls" | "unknown" | "demo" | string;
   latest_status?: CameraStatus | null;
+  latest_snapshot?: { file_url: string; trigger: string; created_at: string } | null;
   is_active: boolean;
   motion_detection: boolean;
   created_at: string;

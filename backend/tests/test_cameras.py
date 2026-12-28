@@ -160,3 +160,21 @@ def test_deleted_camera_is_gone(api, camera_id, db):
     assert api.delete(f"/api/cameras/{camera_id}").status_code == 204
     assert api.get(f"/api/cameras/{camera_id}").status_code == 404
     assert db.scalar(select(Camera)) is None
+
+
+def test_the_list_shows_the_newest_picture_of_each_camera(api, camera_id, db):
+    other_id = api.post("/api/cameras", json={**VALID, "name": "Garage"}).json()["id"]
+    db.add_all(
+        [
+            Snapshot(camera_id=camera_id, file_path="/x/old.png"),
+            Snapshot(camera_id=camera_id, file_path="/x/new.jpg", trigger="motion"),
+        ]
+    )
+    db.commit()
+    newest = db.scalar(select(Snapshot.id).where(Snapshot.file_path == "/x/new.jpg"))
+
+    pictures = {camera["id"]: camera["latest_snapshot"] for camera in api.get("/api/cameras").json()}
+
+    assert pictures[other_id] is None
+    assert pictures[camera_id]["trigger"] == "motion"
+    assert pictures[camera_id]["file_url"] == f"/api/cameras/{camera_id}/snapshots/{newest}/file"

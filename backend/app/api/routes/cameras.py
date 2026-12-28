@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -16,6 +16,7 @@ from app.models.snapshot import Snapshot
 from app.models.user import User
 from app.schemas.camera import (
     CameraCreate,
+    CameraPicture,
     CameraPTZResponse,
     CameraRead,
     CameraStatusSummary,
@@ -87,7 +88,27 @@ def _to_status_summary(status_obj: CameraStatus | None) -> CameraStatusSummary |
     )
 
 
-def _to_camera_read(camera: Camera, status_obj: CameraStatus | None = None) -> CameraRead:
+def _snapshot_url(snapshot: Snapshot) -> str:
+    return (
+        f"{settings.api_v1_prefix}/cameras/{snapshot.camera_id}/snapshots/{snapshot.id}/file"
+    )
+
+
+def _latest_snapshots(db: Session, camera_ids: list[int]) -> dict[int, Snapshot]:
+    newest = (
+        select(func.max(Snapshot.id))
+        .where(Snapshot.camera_id.in_(camera_ids))
+        .group_by(Snapshot.camera_id)
+    )
+    snapshots = db.scalars(select(Snapshot).where(Snapshot.id.in_(newest)))
+    return {snapshot.camera_id: snapshot for snapshot in snapshots}
+
+
+def _to_camera_read(
+    camera: Camera,
+    status_obj: CameraStatus | None = None,
+    snapshot: Snapshot | None = None,
+) -> CameraRead:
     has_onvif_credentials = bool(camera.onvif_username and camera.onvif_password_encrypted)
     return CameraRead(
         id=camera.id,
@@ -99,6 +120,13 @@ def _to_camera_read(camera: Camera, status_obj: CameraStatus | None = None) -> C
         has_onvif_credentials=has_onvif_credentials,
         source_type=detect_source_type(camera.rtsp_url),
         latest_status=_to_status_summary(status_obj),
+        latest_snapshot=CameraPicture(
+            file_url=_snapshot_url(snapshot),
+            trigger=snapshot.trigger,
+            created_at=snapshot.created_at,
+        )
+        if snapshot
+        else None,
         is_active=camera.is_active,
         motion_detection=camera.motion_detection,
         created_at=camera.created_at,
@@ -106,10 +134,7 @@ def _to_camera_read(camera: Camera, status_obj: CameraStatus | None = None) -> C
 
 
 def _to_snapshot_read(snapshot: Snapshot) -> SnapshotRead:
-    file_url = (
-        f"{settings.api_v1_prefix}/cameras/{snapshot.camera_id}/snapshots/"
-        f"{snapshot.id}/file"
-    )
+    file_url = _snapshot_url(snapshot)
     return SnapshotRead(
         id=snapshot.id,
         camera_id=snapshot.camera_id,
@@ -170,9 +195,10 @@ def get_cameras(
             select(CameraStatus).where(CameraStatus.camera_id.in_(camera_ids))
         ).all()
         status_by_camera_id = {status_row.camera_id: status_row for status_row in statuses}
+    snapshots = _latest_snapshots(db, camera_ids)
 
     return [
-        _to_camera_read(camera, status_by_camera_id.get(camera.id))
+        _to_camera_read(camera, status_by_camera_id.get(camera.id), snapshots.get(camera.id))
         for camera in cameras
     ]
 
@@ -346,7 +372,7 @@ def create_snapshot(
         db,
         event_type="camera.snapshot_created",
         message=f"Snapshot created for camera '{camera.name}'",
-        details=snapshot.file_path,
+        details=Path(snapshot.file_path).name,
         camera_id=camera.id,
         user_id=current_user.id,
     )

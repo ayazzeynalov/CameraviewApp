@@ -12,7 +12,7 @@ updates:
     groups:
       backend: { patterns: ["*"] }
   - package-ecosystem: npm
-    directory: /frontend
+    directories: [/frontend, /e2e]
     schedule: { interval: monthly }
     groups:
       frontend: { patterns: ["*"] }

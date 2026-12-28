@@ -70,7 +70,7 @@ def _check_source(source_url: str) -> None:
 def _describe_failure(stderr: str) -> str:
     """The last line of ffmpeg's output, without addresses, which can contain a password."""
     lines = stderr.strip().splitlines()
-    return re.sub(r"\w+://\S+", "camera address", lines[-1]) if lines else "ffmpeg failed"
+    return re.sub(r"[a-z]{3,6}://\S+", "camera address", lines[-1], flags=re.IGNORECASE) if lines else "ffmpeg failed"
 
 
 def _capture_frame(source_url: str, output_file: Path) -> None:

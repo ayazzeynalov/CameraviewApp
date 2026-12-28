@@ -63,6 +63,12 @@ class CameraStatusSummary(BaseModel):
     details: str | None = None
 
 
+class CameraPicture(BaseModel):
+    file_url: str
+    trigger: str
+    created_at: datetime
+
+
 class CameraRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -75,6 +81,7 @@ class CameraRead(BaseModel):
     has_onvif_credentials: bool
     source_type: str
     latest_status: CameraStatusSummary | None = None
+    latest_snapshot: CameraPicture | None = None
     is_active: bool
     motion_detection: bool
     created_at: datetime

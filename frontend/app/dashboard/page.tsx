@@ -241,7 +241,7 @@ export default function DashboardPage() {
             </div>
           </section>
 
-          {error ? <p className="error-banner">{error}</p> : null}
+          {error ? <p className="error-banner" role="alert">{error}</p> : null}
 
           <section className="panel filters-panel">
             <div className="field">

@@ -248,6 +248,7 @@ export default function CameraForm({ mode, cameraId }: CameraFormProps) {
               value={form.name}
               onChange={(event) => updateField("name", event.target.value)}
               placeholder="Front Door"
+              maxLength={120}
               required
             />
           </div>
@@ -260,6 +261,7 @@ export default function CameraForm({ mode, cameraId }: CameraFormProps) {
               value={form.room}
               onChange={(event) => updateField("room", event.target.value)}
               placeholder="Entrance"
+              maxLength={120}
               required
             />
           </div>
@@ -307,6 +309,7 @@ export default function CameraForm({ mode, cameraId }: CameraFormProps) {
                   value={form.onvif_host}
                   onChange={(event) => updateField("onvif_host", event.target.value)}
                   placeholder="192.168.1.120"
+                  maxLength={255}
                   autoComplete="off"
                 />
               </div>
@@ -321,6 +324,8 @@ export default function CameraForm({ mode, cameraId }: CameraFormProps) {
                   max={65535}
                   value={form.onvif_port}
                   onChange={(event) => updateField("onvif_port", event.target.value)}
+                  // In a closed section, the browser could not show what is wrong.
+                  onInvalid={(event) => event.currentTarget.closest("details")?.setAttribute("open", "")}
                   placeholder="80"
                 />
               </div>
@@ -335,6 +340,7 @@ export default function CameraForm({ mode, cameraId }: CameraFormProps) {
                   value={form.onvif_username}
                   onChange={(event) => updateField("onvif_username", event.target.value)}
                   placeholder={mode === "edit" ? "Leave blank to keep current username" : "camera-user"}
+                  maxLength={120}
                   autoComplete="off"
                 />
               </div>
@@ -348,6 +354,7 @@ export default function CameraForm({ mode, cameraId }: CameraFormProps) {
                   value={form.onvif_password}
                   onChange={(event) => updateField("onvif_password", event.target.value)}
                   placeholder={mode === "edit" ? "Leave blank to keep current password" : "Enter password"}
+                  maxLength={255}
                   autoComplete="new-password"
                 />
               </div>
@@ -377,7 +384,7 @@ export default function CameraForm({ mode, cameraId }: CameraFormProps) {
         </span>
       </label>
 
-      {error ? <p className="error-banner">{error}</p> : null}
+      {error ? <p className="error-banner" role="alert">{error}</p> : null}
 
       <div className="form-actions">
         <p className="note">{mode === "create" ? "You can edit this later." : "Changes apply immediately after save."}</p>
