@@ -4,8 +4,8 @@ import { STATE_FILE } from "./tests/support/login";
 
 // The application has to run already, with the demo camera added:
 //   ADMIN_PASSWORD=... scripts/add-demo-camera.sh http://localhost:8080
-//   cd e2e && npm ci && npx playwright install chromium
-//   ADMIN_PASSWORD=... BASE_URL=http://localhost:8080 npx playwright test
+//   cd e2e && npm ci && npm run browser
+//   ADMIN_PASSWORD=... BASE_URL=http://localhost:8080 npm test
 const inCI = Boolean(process.env.CI);
 
 export default defineConfig({
