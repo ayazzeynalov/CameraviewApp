@@ -1466,3 +1466,12 @@ code {
     scroll-behavior: auto !important;
   }
 }
+
+.snapshot-motion {
+  margin-right: 0.45rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-weight: 600;
+}

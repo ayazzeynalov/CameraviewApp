@@ -13,6 +13,9 @@ scrape_configs:
   - job_name: status-worker
     dns_sd_configs:
       - { names: [status-worker-metrics.cameraview.svc.cluster.local], type: A, port: 9100 }
+  - job_name: motion-detector
+    dns_sd_configs:
+      - { names: [motion-detector-metrics.cameraview.svc.cluster.local], type: A, port: 9100 }
   - job_name: mediamtx
     static_configs:
       - targets: [mediamtx.cameraview.svc.cluster.local:9998]

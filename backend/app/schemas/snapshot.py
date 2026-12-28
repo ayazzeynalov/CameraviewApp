@@ -9,6 +9,7 @@ class SnapshotRead(BaseModel):
     id: int
     camera_id: int
     file_path: str
+    trigger: str
     file_url: str | None = None
     preview_url: str | None = None
     created_at: datetime

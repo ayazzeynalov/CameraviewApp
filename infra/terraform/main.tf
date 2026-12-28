@@ -12,6 +12,13 @@ provider "kubernetes" {
   config_context = "k3d-cameraview"
 }
 
+variable "notify_url" {
+  description = "Where short messages about motion and lost cameras go, for example https://ntfy.sh/<secret name>. Empty sends nothing."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 resource "kubernetes_namespace_v1" "app" {
   metadata { name = "cameraview" }
 }
@@ -44,6 +51,7 @@ resource "kubernetes_secret_v1" "backend" {
     MEDIA_API_PASSWORD = random_password.media.result
     # Fernet needs padded base64, and b64_url leaves the padding out.
     ONVIF_CREDENTIAL_KEY = "${random_id.fernet.b64_url}="
+    NOTIFY_URL           = var.notify_url
   }
 }
 

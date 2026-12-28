@@ -25,6 +25,7 @@ api -o /dev/null -d '{
   "onvif_host": "demo-camera",
   "onvif_port": 8000,
   "onvif_username": "camera",
-  "onvif_password": "demo"
+  "onvif_password": "demo",
+  "motion_detection": true
 }' "$base_url/api/cameras"
 echo "ok: demo camera added"

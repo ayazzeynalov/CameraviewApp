@@ -33,6 +33,7 @@ export type Camera = {
   source_type?: "rtsp" | "hls" | "unknown" | "demo" | string;
   latest_status?: CameraStatus | null;
   is_active: boolean;
+  motion_detection: boolean;
   created_at: string;
 };
 
@@ -45,6 +46,7 @@ export type CameraCreatePayload = {
   onvif_username?: string | null;
   onvif_password?: string | null;
   is_active: boolean;
+  motion_detection: boolean;
 };
 
 export type CameraUpdatePayload = Partial<CameraCreatePayload>;
@@ -61,6 +63,7 @@ export type Snapshot = {
   id: number;
   camera_id: number;
   file_path: string;
+  trigger: "manual" | "motion" | string;
   file_url?: string | null;
   preview_url?: string | null;
   created_at: string;

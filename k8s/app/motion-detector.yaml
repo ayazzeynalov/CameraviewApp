@@ -1,0 +1,47 @@
+# Watches the cameras that have motion detection switched on. Same image as the API.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: motion-detector
+  namespace: cameraview
+spec:
+  # Exactly one, for the same reason as the status worker: two would report everything twice.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: motion-detector }
+  template:
+    metadata:
+      labels: { app: motion-detector }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: motion-detector
+          image: cameraview-backend:dev
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "app.motion"]
+          ports:
+            - { name: metrics, containerPort: 9100 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          envFrom:
+            - secretRef: { name: backend }
+          env:
+            - { name: POSTGRES_SERVER, value: postgres }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            # One ffmpeg per camera, which needs more for larger pictures.
+            limits: { memory: 384Mi }
+          volumeMounts:
+            - { name: snapshots, mountPath: /app/storage/snapshots }
+      volumes:
+        - name: snapshots
+          persistentVolumeClaim: { claimName: snapshots }

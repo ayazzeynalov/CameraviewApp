@@ -16,6 +16,7 @@ from app.models.camera import Camera
 from app.models.camera_status import CameraStatus
 from app.services.activity_service import log_event
 from app.services.media_service import try_sync_media_paths
+from app.services.notify_service import notify
 from app.services.source_service import (
     SOURCE_TYPE_HLS,
     SOURCE_TYPE_RTSP,
@@ -143,6 +144,9 @@ def refresh_camera_status(db: Session, camera: Camera, *, emit_events: bool = Tr
             details=status_obj.details,
             camera_id=camera.id,
         )
+        # Not for a new camera, whose first result is no news.
+        if {previous_status, status_value} == {STATUS_ONLINE, STATUS_OFFLINE}:
+            notify("Camera", f"{camera.name} is {status_value}.")
 
     db.add(status_obj)
     db.flush()

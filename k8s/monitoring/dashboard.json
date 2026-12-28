@@ -528,7 +528,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "process_resident_memory_bytes{job=~\"backend|status-worker|mediamtx\"}",
+          "expr": "process_resident_memory_bytes{job=~\"backend|status-worker|motion-detector|mediamtx\"}",
           "legendFormat": "{{job}} {{instance}}"
         }
       ],
@@ -541,6 +541,46 @@
             "showPoints": "never"
           },
           "min": 0
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Motion",
+      "description": "Recorded movements per hour.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (camera) (increase(cameraview_motion_events_total[1h]))",
+          "legendFormat": "{{camera}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "axisSoftMax": 5
+          }
         },
         "overrides": []
       },

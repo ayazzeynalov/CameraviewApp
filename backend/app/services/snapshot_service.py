@@ -73,15 +73,19 @@ def _capture_frame(source_url: str, output_file: Path) -> None:
         raise SnapshotCaptureError("Snapshot capture failed: output file was not created.")
 
 
-def take_snapshot(db: Session, camera: Camera) -> Snapshot:
+def take_snapshot(
+    db: Session, camera: Camera, *, trigger: str = "manual", source_url: str | None = None
+) -> Snapshot:
     snapshot_dir = _ensure_snapshot_dir()
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    filename = f"camera_{camera.id}_{timestamp}.png"
+    # PNG for pictures somebody asked for, smaller JPEG for the many automatic ones.
+    extension = "png" if trigger == "manual" else "jpg"
+    filename = f"camera_{camera.id}_{timestamp}.{extension}"
     file_path = snapshot_dir / filename
 
-    _capture_frame(source_url=camera.rtsp_url, output_file=file_path)
+    _capture_frame(source_url=source_url or camera.rtsp_url, output_file=file_path)
 
-    snapshot = Snapshot(camera_id=camera.id, file_path=str(file_path))
+    snapshot = Snapshot(camera_id=camera.id, file_path=str(file_path), trigger=trigger)
     db.add(snapshot)
     db.flush()
     return snapshot

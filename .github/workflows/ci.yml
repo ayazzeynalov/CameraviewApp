@@ -145,7 +145,7 @@ jobs:
         run: |
           kubectl apply -k k8s/demo
           kubectl apply -k k8s/monitoring
-          for name in mediamtx demo-camera backend frontend status-worker prometheus grafana; do
+          for name in mediamtx demo-camera backend frontend status-worker motion-detector prometheus grafana; do
             kubectl -n cameraview rollout status "deployment/$name" --timeout=180s
           done
 
@@ -159,6 +159,7 @@ jobs:
           scripts/add-demo-camera.sh http://localhost:8080
           scripts/test-video.sh http://localhost:8080
           scripts/test-ptz.sh http://localhost:8080
+          scripts/test-motion.sh http://localhost:8080
           scripts/test-monitoring.sh
           scripts/test-network.sh
           scripts/test-backup.sh http://localhost:8080
@@ -172,7 +173,7 @@ jobs:
         run: |
           kubectl -n cameraview get pods,svc,ingress,pvc -o wide || true
           kubectl -n cameraview get events --sort-by=.lastTimestamp || true
-          for name in backend frontend status-worker mediamtx demo-camera; do
+          for name in backend frontend status-worker motion-detector mediamtx demo-camera; do
             kubectl -n cameraview logs "deployment/$name" --tail=100 || true
           done
 
