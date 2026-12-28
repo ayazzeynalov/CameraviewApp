@@ -8,6 +8,7 @@ there and repairs the difference. The status worker runs it again and again.
 import base64
 import json
 import logging
+import re
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -24,6 +25,10 @@ logger = logging.getLogger(__name__)
 # The prefix is part of the stream name, so that the public URL and the name in
 # MediaMTX are the same and no proxy has to rewrite redirects.
 PATH_PREFIX = "hls/camera-"
+
+
+# What this process last told the media server, by path.
+_sent_sources: dict[str, str] = {}
 
 
 class MediaServerError(RuntimeError):
@@ -47,7 +52,8 @@ def _call_api(method: str, endpoint: str, body: dict | None = None) -> dict:
         },
     )
     try:
-        with urlopen(request, timeout=5) as response:
+        # The address comes from the configuration, not from a user.
+        with urlopen(request, timeout=5) as response:  # nosec B310
             content = response.read()
     except HTTPError as exc:
         # The request may contain a camera password, so only the answer is reported.
@@ -80,6 +86,21 @@ def _existing_paths() -> dict[str, dict]:
             return paths
 
 
+def _without_login(address: str) -> str:
+    # MediaMTX hides the login of a source in its answers, so it cannot be compared.
+    return re.sub(r"^([a-z]+://)[^/@]*@", r"\1", address)
+
+
+def _is_current(name: str, wanted: dict, existing: dict) -> bool:
+    if existing.get("sourceOnDemand") != wanted["sourceOnDemand"]:
+        return False
+    if _without_login(existing.get("source", "")) != _without_login(wanted["source"]):
+        return False
+    # A changed password shows only in what this process sent before. After a restart it
+    # does not know, and sends everything once more.
+    return _sent_sources.get(name) == wanted["source"]
+
+
 def sync_media_paths(db: Session) -> dict[str, int]:
     """Make the media server serve exactly the active cameras. Returns what changed."""
     changes = {"added": 0, "updated": 0, "removed": 0}
@@ -91,15 +112,17 @@ def sync_media_paths(db: Session) -> dict[str, int]:
 
     for name in existing.keys() - wanted.keys():
         _call_api("DELETE", f"delete/{quote(name)}")
+        _sent_sources.pop(name, None)
         changes["removed"] += 1
 
     for name, config in wanted.items():
         if name not in existing:
             _call_api("POST", f"add/{quote(name)}", config)
             changes["added"] += 1
-        elif any(existing[name].get(key) != value for key, value in config.items()):
+        elif not _is_current(name, config, existing[name]):
             _call_api("PATCH", f"patch/{quote(name)}", config)
             changes["updated"] += 1
+        _sent_sources[name] = config["source"]
 
     if any(changes.values()):
         logger.info("Media server synchronized: %s", changes)

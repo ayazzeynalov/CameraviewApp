@@ -135,7 +135,7 @@ class Login:
             return False
 
         # WS-Security prescribes SHA-1 here.
-        expected = hashlib.sha1(nonce + created_text.encode() + PASSWORD.encode()).digest()  # NOSONAR
+        expected = hashlib.sha1(nonce + created_text.encode() + PASSWORD.encode()).digest()  # NOSONAR  # nosec B324
         if (
             not nonce
             or token.findtext("wsse:Username", "", NS) != USERNAME
@@ -194,7 +194,7 @@ class OnvifService:
     def answer(self, path: str, base_url: str, content: bytes) -> str:
         """Carry out one request. Returns the content of the SOAP body."""
         try:
-            envelope = ElementTree.fromstring(content, ElementTree.XMLParser(target=_NoDoctype()))
+            envelope = ElementTree.fromstring(content, ElementTree.XMLParser(target=_NoDoctype()))  # nosec B314
         except (ElementTree.ParseError, ValueError, LookupError):
             raise Fault("ter:WellFormed", "The request is not valid XML") from None
         body = envelope.find("s:Body", NS)
@@ -335,6 +335,6 @@ def start_onvif_server(service: OnvifService) -> ThreadingHTTPServer:
         def log_message(self, *args) -> None:
             pass  # One line per request would hide the messages that matter.
 
-    server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)  # nosec B104
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server

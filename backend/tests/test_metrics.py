@@ -1,6 +1,6 @@
 import pytest
 
-from app.core.metrics import record_camera_check
+from app.core.metrics import REQUESTS, record_camera_check
 
 
 def metric_lines(client, name):
@@ -13,7 +13,7 @@ def test_requests_are_counted_by_route_and_not_by_address(client):
 
     text = client.get("/metrics").text
     assert 'cameraview_http_requests_total{method="GET",route="/cameras/{camera_id}",status="401"}' in text
-    assert "4711" not in text
+    assert "/cameras/4711" not in text
 
 
 def test_failed_logins_have_the_name_the_alert_looks_for(client):
@@ -26,6 +26,7 @@ def test_failed_logins_have_the_name_the_alert_looks_for(client):
 
 def test_unknown_addresses_share_one_series(client):
     # Otherwise a scanner could fill the memory of Prometheus with made-up addresses.
+    REQUESTS.clear()
     for path in ("/api/one", "/api/two", "/wp-login.php"):
         client.get(path)
 

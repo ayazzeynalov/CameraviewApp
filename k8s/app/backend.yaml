@@ -38,6 +38,8 @@ spec:
             - { name: MEDIA_API_URL, value: "http://mediamtx:9997" }
             - { name: CORS_ORIGINS, value: "http://localhost:8080" }
             - { name: CAMERA_STATUS_POLLING_ENABLED, value: "false" }
+            # Traefik stands in front and adds the address of the visitor.
+            - { name: TRUSTED_PROXY_COUNT, value: "1" }
           # Keep serving for a moment after the shutdown begins: the ingress needs time
           # to notice, and requests sent in between would fail with 502.
           lifecycle:

@@ -41,6 +41,9 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://127.0.0.1}
+      # Nginx stands in front and adds the address of the visitor.
+      TRUSTED_PROXY_COUNT: 1
+      STAY_SIGNED_IN_DAYS: ${STAY_SIGNED_IN_DAYS:-14}
       DEFAULT_USERNAME: ${DEFAULT_USERNAME:-admin}
       DEFAULT_PASSWORD: ${DEFAULT_PASSWORD:-change-me-now}
       SNAPSHOT_DIR: /app/storage/snapshots

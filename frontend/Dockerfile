@@ -1,7 +1,8 @@
 FROM node:24-alpine AS deps
 WORKDIR /app
-COPY package.json package-lock.json* ./
-RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
+COPY package.json package-lock.json ./
+# Exactly the locked versions, and without running scripts of the packages.
+RUN npm ci --ignore-scripts
 
 FROM node:24-alpine AS builder
 WORKDIR /app
@@ -25,6 +26,8 @@ COPY --from=builder /app/public ./public
 COPY --from=builder --chown=node:node /app/.next ./.next
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./package.json
+# "next start" reads it again. Without the file it silently uses the defaults.
+COPY --from=builder /app/next.config.mjs ./next.config.mjs
 USER node
 EXPOSE 3000
 CMD ["node", "node_modules/next/dist/bin/next", "start"]

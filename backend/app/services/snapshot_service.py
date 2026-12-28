@@ -1,3 +1,4 @@
+import re
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -8,7 +9,14 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models.camera import Camera
 from app.models.snapshot import Snapshot
-from app.services.source_service import SOURCE_TYPE_RTSP, detect_source_type
+from app.services.source_service import (
+    SOURCE_TYPE_RTSP,
+    SOURCE_TYPE_UNKNOWN,
+    BlockedAddressError,
+    detect_source_type,
+    resolve_camera_host,
+    split_source_url,
+)
 
 
 class SnapshotCaptureError(RuntimeError):
@@ -23,32 +31,50 @@ def _ensure_snapshot_dir() -> Path:
 
 
 def _build_ffmpeg_command(source_url: str, output_file: Path) -> list[str]:
-    command = [
+    # A playlist can name further addresses, and ffmpeg also reads files and many other
+    # protocols. So both the format and the protocols are limited to what is needed.
+    # "crypto" is for encrypted HLS streams.
+    if detect_source_type(source_url) == SOURCE_TYPE_RTSP:
+        input_options = ["-rtsp_transport", "tcp", "-protocol_whitelist", "tcp,tls", "-f", "rtsp"]
+    else:
+        input_options = ["-protocol_whitelist", "http,https,tcp,tls,crypto", "-f", "hls"]
+
+    return [
         "ffmpeg",
         "-hide_banner",
         "-loglevel",
         "error",
         "-nostdin",
         "-y",
+        *input_options,
+        "-i",
+        source_url,
+        "-frames:v",
+        "1",
+        str(output_file),
     ]
 
-    if detect_source_type(source_url) == SOURCE_TYPE_RTSP:
-        command.extend(["-rtsp_transport", "tcp"])
 
-    command.extend(
-        [
-            "-i",
-            source_url,
-            "-frames:v",
-            "1",
-            str(output_file),
-        ]
-    )
+def _check_source(source_url: str) -> None:
+    if detect_source_type(source_url) == SOURCE_TYPE_UNKNOWN:
+        raise SnapshotCaptureError("Snapshot capture failed: unsupported camera address.")
+    try:
+        _, host, port = split_source_url(source_url)
+        resolve_camera_host(host, port)
+    except BlockedAddressError as exc:
+        raise SnapshotCaptureError(f"Snapshot capture failed: {exc}.") from None
+    except OSError:
+        raise SnapshotCaptureError("Snapshot capture failed: host name not found.") from None
 
-    return command
+
+def _describe_failure(stderr: str) -> str:
+    """The last line of ffmpeg's output, without addresses, which can contain a password."""
+    lines = stderr.strip().splitlines()
+    return re.sub(r"\w+://\S+", "camera address", lines[-1]) if lines else "ffmpeg failed"
 
 
 def _capture_frame(source_url: str, output_file: Path) -> None:
+    _check_source(source_url)
     command = _build_ffmpeg_command(source_url=source_url, output_file=output_file)
 
     try:
@@ -61,13 +87,12 @@ def _capture_frame(source_url: str, output_file: Path) -> None:
         )
     except FileNotFoundError as exc:
         raise SnapshotCaptureError("ffmpeg is not installed in backend container.") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise SnapshotCaptureError("Snapshot capture timed out.") from exc
+    except subprocess.TimeoutExpired:
+        # Without "from None", a traceback would show the command with the address.
+        raise SnapshotCaptureError("Snapshot capture timed out.") from None
 
     if result.returncode != 0:
-        stderr_text = (result.stderr or "").strip()
-        details = stderr_text.splitlines()[-1] if stderr_text else "ffmpeg failed"
-        raise SnapshotCaptureError(f"Snapshot capture failed: {details}")
+        raise SnapshotCaptureError(f"Snapshot capture failed: {_describe_failure(result.stderr)}")
 
     if not output_file.exists() or output_file.stat().st_size == 0:
         raise SnapshotCaptureError("Snapshot capture failed: output file was not created.")

@@ -18,6 +18,8 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 
+from app.services.source_service import resolve_camera_host
+
 DEFAULT_PORT = 80
 TIMEOUT_SECONDS = 3
 MAX_ANSWER_BYTES = 1_000_000
@@ -69,7 +71,7 @@ class _NoDoctype(ElementTree.TreeBuilder):
 
 
 def _parse(content: bytes) -> ElementTree.Element:
-    return ElementTree.fromstring(content, ElementTree.XMLParser(target=_NoDoctype()))
+    return ElementTree.fromstring(content, ElementTree.XMLParser(target=_NoDoctype()))  # nosec B314
 
 
 class OnvifClient:
@@ -174,7 +176,7 @@ class OnvifClient:
         created = now.replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
         # WS-Security prescribes SHA-1. The random nonce keeps every digest different, and
         # a camera would not understand anything stronger.
-        digest = hashlib.sha1(nonce + created.encode() + self._password.encode()).digest()  # NOSONAR
+        digest = hashlib.sha1(nonce + created.encode() + self._password.encode()).digest()  # NOSONAR  # nosec B324
         return (
             f'<s:Header><Security xmlns="{WSS}-wssecurity-secext-1.0.xsd"><UsernameToken>'
             f"<Username>{escape(self._username)}</Username>"
@@ -197,6 +199,8 @@ class OnvifClient:
         )
         # http.client follows no redirects and uses no proxy: requests go to this camera only.
         try:
+            # A name can lead to an address that is no camera, whatever it says today.
+            resolve_camera_host(self._host, self._port)
             with closing(
                 http.client.HTTPConnection(self._host, self._port, timeout=TIMEOUT_SECONDS)
             ) as connection:
