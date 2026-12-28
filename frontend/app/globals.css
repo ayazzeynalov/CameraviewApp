@@ -144,6 +144,16 @@ a {
   line-height: 1.46;
 }
 
+/* Names of cameras and files can be long and have no spaces where a line could break. */
+.title,
+.subtitle,
+.brand-subtitle,
+.camera-card-title,
+.camera-card-room,
+.activity-item {
+  overflow-wrap: anywhere;
+}
+
 .eyebrow {
   margin: 0;
   color: var(--text-faint);
