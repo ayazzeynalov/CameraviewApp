@@ -71,7 +71,7 @@ class _NoDoctype(ElementTree.TreeBuilder):
 
 
 def _parse(content: bytes) -> ElementTree.Element:
-    return ElementTree.fromstring(content, ElementTree.XMLParser(target=_NoDoctype()))
+    return ElementTree.fromstring(content, ElementTree.XMLParser(target=_NoDoctype()))  # nosec B314
 
 
 class OnvifClient:
@@ -176,7 +176,7 @@ class OnvifClient:
         created = now.replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
         # WS-Security prescribes SHA-1. The random nonce keeps every digest different, and
         # a camera would not understand anything stronger.
-        digest = hashlib.sha1(nonce + created.encode() + self._password.encode()).digest()  # NOSONAR
+        digest = hashlib.sha1(nonce + created.encode() + self._password.encode()).digest()  # NOSONAR  # nosec B324
         return (
             f'<s:Header><Security xmlns="{WSS}-wssecurity-secext-1.0.xsd"><UsernameToken>'
             f"<Username>{escape(self._username)}</Username>"

@@ -52,7 +52,8 @@ def _call_api(method: str, endpoint: str, body: dict | None = None) -> dict:
         },
     )
     try:
-        with urlopen(request, timeout=5) as response:
+        # The address comes from the configuration, not from a user.
+        with urlopen(request, timeout=5) as response:  # nosec B310
             content = response.read()
     except HTTPError as exc:
         # The request may contain a camera password, so only the answer is reported.

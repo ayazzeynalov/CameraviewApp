@@ -86,7 +86,7 @@ def login_accepted(host: str, port: int, *, digest: bool = True, **token) -> boo
     address = f"http://{host}:{port}/onvif/media_service"  # NOSONAR
     request = Request(address, data=etree.tostring(envelope))  # NOSONAR
     try:
-        with urlopen(request, timeout=5):  # NOSONAR
+        with urlopen(request, timeout=5):  # NOSONAR  # nosec B310
             return True
     except HTTPError as exc:
         assert b"NotAuthorized" in exc.read()

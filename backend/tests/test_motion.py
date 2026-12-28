@@ -185,7 +185,7 @@ def test_a_notification_arrives(monkeypatch):
     server.server_close()
 
 
-@pytest.mark.parametrize("address", ["", "http://127.0.0.1:9/secret-topic", "not an address"])
+@pytest.mark.parametrize("address", ["", "http://127.0.0.1:9/secret-topic", "file:///etc/secret-topic"])
 def test_a_failed_notification_is_harmless_and_keeps_the_address_secret(monkeypatch, caplog, address):
     monkeypatch.setattr(notify_service.get_settings(), "notify_url", address)
 

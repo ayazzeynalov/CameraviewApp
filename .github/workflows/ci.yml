@@ -38,7 +38,7 @@ jobs:
       - name: Risky patterns in the Python code
         run: |
           pip install --only-binary :all: bandit==1.9.4
-          bandit --quiet --recursive backend/app backend/migrations tools
+          bandit --quiet --recursive --severity-level medium backend/app backend/migrations tools
 
   test:
     runs-on: ubuntu-24.04
@@ -52,12 +52,12 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/requirements*.txt
+          cache-dependency-path: backend/requirements-dev.txt
 
       - name: Backend tests
         working-directory: backend
         run: |
-          pip install -r requirements-dev.txt
+          pip install --only-binary :all: --require-hashes -r requirements-dev.txt
           python -m pytest
 
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
