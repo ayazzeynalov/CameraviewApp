@@ -186,8 +186,8 @@ Browser tests, against a running installation with the virtual camera:
 ```bash
 cd e2e
 npm ci
-npx playwright install chromium
-BASE_URL=http://localhost:8080 ADMIN_PASSWORD=... npx playwright test
+npm run browser
+BASE_URL=http://localhost:8080 ADMIN_PASSWORD=... npm test
 ```
 
 After changing a package in `backend/requirements.in`, run `scripts/lock-requirements.sh`. After changing a model, create a migration with `alembic revision --autogenerate -m "what changes"` and read it before committing. The backend applies migrations when it starts.
