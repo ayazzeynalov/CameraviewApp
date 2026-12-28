@@ -12,6 +12,7 @@ type StreamPlayerProps = {
 type PlayerState = "connecting" | "live" | "waiting";
 
 const RETRY_DELAY_MS = 5000;
+const MAX_DELAY_SECONDS = 2;
 
 const STATE_LABELS: Record<PlayerState, string> = {
   connecting: "Connecting",
@@ -69,7 +70,14 @@ export default function StreamPlayer({ streamInfo }: StreamPlayerProps) {
       retryTimer = setTimeout(() => void connect(video), RETRY_DELAY_MS);
     }
 
-    const onPlaying = () => setState("live");
+    const onPlaying = () => {
+      setState("live");
+      // After a break, the picture would stay late for good. Skip what was missed.
+      const newest = player?.liveSyncPosition;
+      if (newest && newest - video.currentTime > MAX_DELAY_SECONDS) {
+        video.currentTime = newest;
+      }
+    };
     const onNativeError = () => {
       if (!player) {
         retryLater();
