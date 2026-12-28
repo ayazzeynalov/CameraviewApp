@@ -70,7 +70,10 @@ export default function SnapshotList({ snapshots, loading, onTakeSnapshot }: Sna
                 ) : (
                   <p className="snapshot-name">{fileName}</p>
                 )}
-                <p className="note">{new Date(snapshot.created_at).toLocaleString()}</p>
+                <p className="note">
+                  {snapshot.trigger === "motion" ? <span className="snapshot-motion">Motion</span> : null}
+                  {new Date(snapshot.created_at).toLocaleString()}
+                </p>
 
                 <div className="snapshot-actions">
                   {fileUrl ? (

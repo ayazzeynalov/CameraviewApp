@@ -94,6 +94,7 @@ def _to_camera_read(camera: Camera, status_obj: CameraStatus | None = None) -> C
         source_type=detect_source_type(camera.rtsp_url),
         latest_status=_to_status_summary(status_obj),
         is_active=camera.is_active,
+        motion_detection=camera.motion_detection,
         created_at=camera.created_at,
     )
 
@@ -107,6 +108,7 @@ def _to_snapshot_read(snapshot: Snapshot) -> SnapshotRead:
         id=snapshot.id,
         camera_id=snapshot.camera_id,
         file_path=snapshot.file_path,
+        trigger=snapshot.trigger,
         file_url=file_url,
         preview_url=file_url,
         created_at=snapshot.created_at,

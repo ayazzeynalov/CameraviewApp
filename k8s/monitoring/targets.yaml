@@ -20,3 +20,14 @@ spec:
   selector: { app: status-worker }
   ports:
     - port: 9100
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: motion-detector-metrics
+  namespace: cameraview
+spec:
+  clusterIP: None
+  selector: { app: motion-detector }
+  ports:
+    - port: 9100

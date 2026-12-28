@@ -32,6 +32,16 @@ LAST_BACKUP = Gauge(
     "cameraview_last_backup_timestamp_seconds",
     "When the last database backup was made and tested, 0 if there is none",
 )
+MOTION_EVENTS = Counter(
+    "cameraview_motion_events_total",
+    "Recorded movements",
+    ["camera"],
+)
+MOTION_WATCHING = Gauge(
+    "cameraview_motion_watching",
+    "1 while the motion detector receives pictures of a camera",
+    ["camera"],
+)
 
 
 def record_camera_check(states: dict[tuple[int, str], bool]) -> None:

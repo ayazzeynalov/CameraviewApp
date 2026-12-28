@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - backend.yaml
   - status-worker.yaml
+  - motion-detector.yaml
   - frontend.yaml
   - mediamtx.yaml
   - ingress.yaml

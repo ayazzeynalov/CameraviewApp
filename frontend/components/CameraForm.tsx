@@ -20,6 +20,7 @@ type FormState = {
   onvif_username: string;
   onvif_password: string;
   is_active: boolean;
+  motion_detection: boolean;
 };
 
 const EMPTY_FORM: FormState = {
@@ -30,7 +31,8 @@ const EMPTY_FORM: FormState = {
   onvif_port: "",
   onvif_username: "",
   onvif_password: "",
-  is_active: true
+  is_active: true,
+  motion_detection: false
 };
 
 export default function CameraForm({ mode, cameraId }: CameraFormProps) {
@@ -65,7 +67,8 @@ export default function CameraForm({ mode, cameraId }: CameraFormProps) {
           onvif_port: camera.onvif_port ? String(camera.onvif_port) : "",
           onvif_username: "",
           onvif_password: "",
-          is_active: camera.is_active
+          is_active: camera.is_active,
+          motion_detection: camera.motion_detection
         });
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
@@ -132,7 +135,8 @@ export default function CameraForm({ mode, cameraId }: CameraFormProps) {
           onvif_port: parsedOnvifPort,
           onvif_username: form.onvif_username.trim() || null,
           onvif_password: form.onvif_password.trim() || null,
-          is_active: form.is_active
+          is_active: form.is_active,
+          motion_detection: form.motion_detection
         });
         router.push(`/cameras/${created.id}`);
         return;
@@ -148,6 +152,7 @@ export default function CameraForm({ mode, cameraId }: CameraFormProps) {
         onvif_host: string | null;
         onvif_port: number | null;
         is_active: boolean;
+        motion_detection: boolean;
         rtsp_url?: string;
         onvif_username?: string | null;
         onvif_password?: string | null;
@@ -156,7 +161,8 @@ export default function CameraForm({ mode, cameraId }: CameraFormProps) {
         room,
         onvif_host: form.onvif_host.trim() || null,
         onvif_port: parsedOnvifPort,
-        is_active: form.is_active
+        is_active: form.is_active,
+        motion_detection: form.motion_detection
       };
 
       if (sourceUrl) {
@@ -361,6 +367,18 @@ export default function CameraForm({ mode, cameraId }: CameraFormProps) {
           onChange={(event) => updateField("is_active", event.target.checked)}
         />
         <span>Camera is active and included in health checks.</span>
+      </label>
+
+      <label className="checkbox-row">
+        <input
+          type="checkbox"
+          checked={form.motion_detection}
+          onChange={(event) => updateField("motion_detection", event.target.checked)}
+        />
+        <span>
+          Detect motion
+          <small>Takes a snapshot when something moves. The camera then streams all the time.</small>
+        </span>
       </label>
 
       {error ? <p className="error-banner">{error}</p> : null}

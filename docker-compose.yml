@@ -48,6 +48,7 @@ services:
       MEDIA_API_URL: http://mediamtx:9997
       MEDIA_API_PASSWORD: ${MEDIA_API_PASSWORD:?add MEDIA_API_PASSWORD to .env, see .env.example}
       CAMERA_STATUS_CHECK_INTERVAL_SECONDS: ${CAMERA_STATUS_CHECK_INTERVAL_SECONDS:-30}
+      NOTIFY_URL: ${NOTIFY_URL:-}
       SNAPSHOT_RETENTION_DAYS: ${SNAPSHOT_RETENTION_DAYS:-0}
       ACTIVITY_RETENTION_DAYS: ${ACTIVITY_RETENTION_DAYS:-0}
       ONVIF_CREDENTIAL_KEY: ${ONVIF_CREDENTIAL_KEY}
@@ -64,6 +65,30 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
+    restart: unless-stopped
+
+  # Watches the cameras that have motion detection switched on.
+  motion-detector:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: ["python", "-m", "app.motion"]
+    environment:
+      SECRET_KEY: ${SECRET_KEY}
+      POSTGRES_SERVER: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-camera_monitor}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      DEFAULT_USERNAME: ${DEFAULT_USERNAME:-admin}
+      DEFAULT_PASSWORD: ${DEFAULT_PASSWORD:-change-me-now}
+      ONVIF_CREDENTIAL_KEY: ${ONVIF_CREDENTIAL_KEY}
+      NOTIFY_URL: ${NOTIFY_URL:-}
+    volumes:
+      - ./storage/snapshots:/app/storage/snapshots
+    depends_on:
+      backend:
+        condition: service_healthy
     restart: unless-stopped
 
   postgres:

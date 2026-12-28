@@ -12,14 +12,15 @@ trap 'kill "$forward" 2>/dev/null || true' EXIT
 
 query() { curl -fsS --max-time 5 -G "http://localhost:$port/api/v1/query" --data-urlencode "query=$1"; }
 
-# Two backends, the worker and the media server. New pods need a scrape or two.
+# Counts parts, not pods: after an update, Prometheus remembers the old pods for a while.
+# New pods need a scrape or two.
 for attempt in $(seq 1 30); do
-  result=$(query 'count(up{job=~"backend|status-worker|mediamtx"} == 1)' 2>/dev/null || true)
+  result=$(query 'count(count by (job) (up == 1))' 2>/dev/null || true)
   [[ "$result" == *'"4"]'* ]] && break
   [[ "$attempt" == 30 ]] && fail "not every target answers: $(query up || true)"
   sleep 3
 done
-echo "ok: Prometheus reaches all four targets"
+echo "ok: Prometheus reaches the backend, the worker, the motion detector and the media server"
 
 rules=$(curl -fsS --max-time 5 "http://localhost:$port/api/v1/rules")
 [[ "$rules" == *CameraOffline* ]] || fail "the alert rules are not loaded"

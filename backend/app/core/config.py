@@ -40,11 +40,18 @@ class Settings(BaseSettings):
     snapshot_retention_days: int = 0
     # The same for the entries of the activity list.
     activity_retention_days: int = 0
+    # Automatic pictures per camera. The oldest ones make room for new ones.
+    motion_snapshot_limit: int = 200
     media_hls_base_url: str = "/hls"
     # Control API of MediaMTX. Empty means that no media server is managed.
     media_api_url: str = ""
     media_api_username: str = "backend"
     media_api_password: str = ""
+    media_rtsp_url: str = "rtsp://mediamtx:8554"
+
+    # Receives a short text when something moves or a camera disappears, for example
+    # https://ntfy.sh/<a name nobody can guess>. Empty sends nothing.
+    notify_url: str = ""
     camera_status_check_interval_seconds: int = 30
     # Turn off where app.worker does the background work, so that the API can be scaled.
     camera_status_polling_enabled: bool = True

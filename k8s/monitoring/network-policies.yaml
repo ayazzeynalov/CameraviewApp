@@ -21,7 +21,8 @@ spec:
         - port: 8000
     - to:
         - podSelector:
-            matchLabels: { app: status-worker }
+            matchExpressions:
+              - { key: app, operator: In, values: [status-worker, motion-detector] }
       ports:
         - port: 9100
     - to:
@@ -38,7 +39,7 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-      - { key: app, operator: In, values: [backend, status-worker, mediamtx] }
+      - { key: app, operator: In, values: [backend, status-worker, motion-detector, mediamtx] }
   policyTypes: [Ingress]
   ingress:
     - from:

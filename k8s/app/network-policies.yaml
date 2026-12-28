@@ -87,7 +87,7 @@ spec:
     - from:
         - podSelector:
             matchExpressions:
-              - { key: app, operator: In, values: [backend, status-worker] }
+              - { key: app, operator: In, values: [backend, status-worker, motion-detector] }
       ports:
         - port: 9997
         - port: 8554
@@ -105,7 +105,7 @@ spec:
     - from:
         - podSelector:
             matchExpressions:
-              - { key: app, operator: In, values: [backend, status-worker, backup] }
+              - { key: app, operator: In, values: [backend, status-worker, motion-detector, backup] }
       ports:
         - port: 5432
 ---
@@ -117,7 +117,7 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-      - { key: app, operator: In, values: [backend, status-worker, backup] }
+      - { key: app, operator: In, values: [backend, status-worker, motion-detector, backup] }
   policyTypes: [Egress]
   egress:
     - to:
@@ -134,7 +134,7 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-      - { key: app, operator: In, values: [backend, status-worker] }
+      - { key: app, operator: In, values: [backend, status-worker, motion-detector] }
   policyTypes: [Egress]
   egress:
     - to:
@@ -154,7 +154,7 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-      - { key: app, operator: In, values: [backend, status-worker, mediamtx] }
+      - { key: app, operator: In, values: [backend, status-worker, motion-detector, mediamtx] }
   policyTypes: [Egress]
   egress:
     - to:

@@ -11,12 +11,13 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.db.session import SessionLocal
 from app.models.activity_event import ActivityEvent
+from app.models.camera import Camera
 from app.models.snapshot import Snapshot
 from app.services.activity_service import log_event
 
 logger = logging.getLogger(__name__)
 
-CLEANUP_INTERVAL_SECONDS = 6 * 60 * 60
+CLEANUP_INTERVAL_SECONDS = 60 * 60
 
 
 def remove_old_snapshots(db: Session, *, now: datetime | None = None) -> int:
@@ -33,7 +34,7 @@ def remove_old_snapshots(db: Session, *, now: datetime | None = None) -> int:
 
     known = {Path(path).name for path in db.scalars(select(Snapshot.file_path))}
     removed = 0
-    for file in Path(settings.snapshot_dir).glob("camera_*.png"):
+    for file in Path(settings.snapshot_dir).glob("camera_*"):
         # Also covers pictures of deleted cameras, which have no entry any more.
         if file.name not in known and file.stat().st_mtime < limit.timestamp():
             file.unlink(missing_ok=True)
@@ -49,6 +50,24 @@ def remove_old_snapshots(db: Session, *, now: datetime | None = None) -> int:
     return removed
 
 
+def limit_motion_snapshots(db: Session) -> None:
+    """Keep only the newest automatic pictures of each camera."""
+    limit = get_settings().motion_snapshot_limit
+    for camera_id in db.scalars(select(Camera.id)).all():
+        surplus = db.scalars(
+            select(Snapshot)
+            .where(Snapshot.camera_id == camera_id, Snapshot.trigger == "motion")
+            .order_by(Snapshot.created_at.desc())
+            .offset(limit)
+        ).all()
+        files = [Path(snapshot.file_path) for snapshot in surplus]
+        for snapshot in surplus:
+            db.delete(snapshot)
+        db.commit()
+        for file in files:
+            file.unlink(missing_ok=True)
+
+
 def remove_old_activity(db: Session, *, now: datetime | None = None) -> None:
     days = get_settings().activity_retention_days
     if days > 0:
@@ -60,6 +79,7 @@ def remove_old_activity(db: Session, *, now: datetime | None = None) -> None:
 def _cleanup_once() -> None:
     with SessionLocal() as db:
         remove_old_snapshots(db)
+        limit_motion_snapshots(db)
         remove_old_activity(db)
 
 

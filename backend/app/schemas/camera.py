@@ -11,6 +11,7 @@ class CameraBase(BaseModel):
     onvif_port: int | None = Field(default=None, ge=1, le=65535)
     onvif_username: str | None = None
     is_active: bool = True
+    motion_detection: bool = False
 
 
 class CameraCreate(CameraBase):
@@ -26,6 +27,7 @@ class CameraUpdate(BaseModel):
     onvif_username: str | None = None
     onvif_password: str | None = Field(default=None, max_length=255)
     is_active: bool | None = None
+    motion_detection: bool | None = None
 
 
 class CameraStatusSummary(BaseModel):
@@ -48,6 +50,7 @@ class CameraRead(BaseModel):
     source_type: str
     latest_status: CameraStatusSummary | None = None
     is_active: bool
+    motion_detection: bool
     created_at: datetime
 
 

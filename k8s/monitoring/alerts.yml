@@ -41,8 +41,20 @@ groups:
         annotations:
           summary: "No tested database backup for more than a day"
 
+      - alert: MotionDetectorBlind
+        expr: cameraview_motion_watching == 0 and on (camera) cameraview_camera_up == 1
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "The motion detector sees nothing from {{ $labels.camera }}, although it is online"
+
       - alert: TargetDown
-        expr: up == 0
+        # absent: a pod that is gone completely has no entry that could be 0.
+        expr: |
+          up == 0
+            or absent(up{job="backend"})
+            or absent(up{job="status-worker"})
+            or absent(up{job="motion-detector"})
         for: 2m
         labels: { severity: critical }
         annotations:
