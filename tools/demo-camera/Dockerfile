@@ -2,7 +2,7 @@
 # It can be turned and zoomed over ONVIF, with the same user and password.
 FROM bluenviron/mediamtx:1.23.0 AS mediamtx
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1

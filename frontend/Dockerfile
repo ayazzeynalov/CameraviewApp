@@ -1,17 +1,17 @@
-FROM node:24-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 # Exactly the locked versions, and without running scripts of the packages.
 RUN npm ci --ignore-scripts
 
-FROM node:24-alpine AS builder
+FROM node:26-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN mkdir -p public
 RUN npm run build
 
-FROM node:24-alpine AS runner
+FROM node:26-alpine AS runner
 # Alpine publishes security fixes before the Node image is rebuilt with them.
 # The app starts with "node" directly, so the package managers of the base image
 # are not needed at runtime. Removing them also removes their vulnerable packages.
