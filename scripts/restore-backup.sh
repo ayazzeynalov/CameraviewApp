@@ -40,24 +40,29 @@ grep -Fx -- "$name" <<<"$backups" >/dev/null || { echo "No such backup: $name" >
 echo "Restoring $name"
 api_replicas=$(k get deployment backend -o jsonpath='{.spec.replicas}')
 # Nothing may write while the database is replaced.
-k scale deployment backend status-worker --replicas=0 >/dev/null
+k scale deployment backend status-worker motion-detector --replicas=0 >/dev/null
 restart() {
   k scale deployment backend --replicas="$api_replicas" >/dev/null
-  k scale deployment status-worker --replicas=1 >/dev/null
+  k scale deployment status-worker motion-detector --replicas=1 >/dev/null
   clean_up
 }
 trap restart EXIT
-k wait --for=delete pod -l 'app in (backend,status-worker)' --timeout=60s >/dev/null 2>&1 || true
+k wait --for=delete pod -l 'app in (backend,status-worker,motion-detector)' --timeout=60s >/dev/null 2>&1 || true
 
 # First into a new database. The old one stays until this has worked.
 k exec "$pod" -- sh -eu -c '
   dropdb --if-exists --force restored 2>/dev/null
   createdb restored
   pg_restore --exit-on-error --no-owner --dbname=restored "/backups/$1"
-  dropdb --if-exists --force before_restore 2>/dev/null
-  psql -q -d postgres \
-    -c "alter database camera_monitor rename to before_restore" \
-    -c "alter database restored rename to camera_monitor"' sh "$name"
+  dropdb --if-exists --force before_restore 2>/dev/null' sh "$name"
+
+# Then exchange both, in one transaction: either everything happens or nothing. Whoever
+# is still connected, for example a forgotten psql, would block the renaming.
+k exec -i "$pod" -- psql --quiet --output=/dev/null --dbname=postgres --single-transaction --set=ON_ERROR_STOP=1 <<'SQL'
+select pg_terminate_backend(pid) from pg_stat_activity where datname = 'camera_monitor';
+alter database camera_monitor rename to before_restore;
+alter database restored rename to camera_monitor;
+SQL
 
 restart
 trap - EXIT
