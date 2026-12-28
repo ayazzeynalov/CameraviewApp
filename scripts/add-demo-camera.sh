@@ -21,6 +21,10 @@ fi
 api -o /dev/null -d '{
   "name": "Front Door (demo)",
   "room": "Entrance",
-  "rtsp_url": "rtsp://camera:demo@demo-camera:8554/stream"
+  "rtsp_url": "rtsp://camera:demo@demo-camera:8554/stream",
+  "onvif_host": "demo-camera",
+  "onvif_port": 8000,
+  "onvif_username": "camera",
+  "onvif_password": "demo"
 }' "$base_url/api/cameras"
 echo "ok: demo camera added"

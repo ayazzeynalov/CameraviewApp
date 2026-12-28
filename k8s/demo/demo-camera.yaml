@@ -26,6 +26,7 @@ spec:
             capabilities: { drop: [ALL] }
           ports:
             - { name: rtsp, containerPort: 8554 }
+            - { name: onvif, containerPort: 8000 }
           readinessProbe:
             tcpSocket: { port: rtsp }
           resources:
@@ -41,3 +42,4 @@ spec:
   selector: { app: demo-camera }
   ports:
     - { name: rtsp, port: 8554 }
+    - { name: onvif, port: 8000 }

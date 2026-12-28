@@ -22,7 +22,15 @@ import {
   sendPTZ
 } from "@/lib/api";
 import { clearAuthToken } from "@/lib/auth";
-import type { ActivityEvent, Camera, CameraStatus, CameraStreamInfo, PTZAction, Snapshot } from "@/lib/types";
+import type {
+  ActivityEvent,
+  Camera,
+  CameraStatus,
+  CameraStreamInfo,
+  PTZAction,
+  PTZResponse,
+  Snapshot
+} from "@/lib/types";
 
 export default function CameraDetailsPage() {
   const params = useParams<{ id: string }>();
@@ -90,20 +98,17 @@ export default function CameraDetailsPage() {
     void loadCameraData(true);
   }, [loadCameraData]);
 
-  async function handlePTZ(action: PTZAction): Promise<string> {
-    if (!camera) {
-      return "Camera not loaded";
-    }
-
+  async function handlePTZ(action: PTZAction): Promise<Pick<PTZResponse, "accepted" | "message">> {
     try {
-      const response = await sendPTZ(camera.id, action);
-      void loadCameraData(false);
-      return response.message;
+      const response = await sendPTZ(cameraId, action);
+      // Only the activity list changes. A full reload would also check the camera status again.
+      getRecentEvents({ cameraId, limit: 20 }).then(setEvents, () => undefined);
+      return response;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         clearAuthToken();
         router.replace("/login");
-        return "Session expired. Please log in again.";
+        return { accepted: false, message: "Session expired. Please log in again." };
       }
       throw err;
     }
@@ -134,6 +139,8 @@ export default function CameraDetailsPage() {
       setSnapshotLoading(false);
     }
   }
+
+  const ptzConfigured = Boolean(camera?.has_onvif_credentials && camera.onvif_host);
 
   return (
     <>
@@ -207,7 +214,7 @@ export default function CameraDetailsPage() {
                       </div>
                       <div className="kv-item">
                         <span className="kv-key">PTZ Configured</span>
-                        <span className="kv-value">{camera.has_onvif_credentials ? "Yes" : "No"}</span>
+                        <span className="kv-value">{ptzConfigured ? "Yes" : "No"}</span>
                       </div>
                     </div>
                   </article>
@@ -215,10 +222,11 @@ export default function CameraDetailsPage() {
                   <article className="panel flat stack">
                     <h3 className="panel-title">PTZ Controls</h3>
                     <p className="form-section-description">
-                      Commands are available only when ONVIF details are configured for this camera.
+                      Each press moves the camera a small step. The picture follows with a short delay.
                     </p>
                     <PTZControls
-                      enabled={camera.has_onvif_credentials && Boolean(camera.onvif_host)}
+                      enabled={ptzConfigured}
+                      settingsHref={`/cameras/${camera.id}/edit`}
                       onAction={handlePTZ}
                     />
                   </article>
