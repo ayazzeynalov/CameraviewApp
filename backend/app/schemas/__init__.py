@@ -1,5 +1,5 @@
 from app.schemas.activity import ActivityEventRead
-from app.schemas.auth import LoginRequest, TokenResponse
+from app.schemas.auth import LoginRequest, LoginResponse
 from app.schemas.camera import (
     CameraCreate,
     CameraPTZResponse,
@@ -14,7 +14,7 @@ from app.schemas.user import UserRead
 
 __all__ = [
     "LoginRequest",
-    "TokenResponse",
+    "LoginResponse",
     "UserRead",
     "CameraCreate",
     "CameraUpdate",

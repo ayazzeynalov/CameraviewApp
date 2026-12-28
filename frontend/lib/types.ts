@@ -10,11 +10,6 @@ export type LoginPayload = {
   stay_signed_in?: boolean;
 };
 
-export type TokenResponse = {
-  access_token: string;
-  token_type: string;
-};
-
 export type CameraStatus = {
   camera_id: number;
   status: "online" | "offline" | "unknown" | "inactive" | "error" | string;

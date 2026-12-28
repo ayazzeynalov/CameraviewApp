@@ -12,7 +12,7 @@ from tests.fake_camera import PASSWORD, USERNAME, FakeCamera, fault
 
 
 @pytest.fixture(autouse=True)
-def quick_and_clean(monkeypatch):
+def quick_and_clean(monkeypatch, loopback_allowed):
     monkeypatch.setattr(ptz_service, "MOVE_SECONDS", 0)
     monkeypatch.setattr(onvif_service, "TIMEOUT_SECONDS", 1)
     ptz_service._targets.clear()

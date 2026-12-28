@@ -17,6 +17,10 @@ export const metadata: Metadata = {
   description: "Personal home camera monitoring dashboard"
 };
 
+// Pages that are built in advance cannot contain the nonce from proxy.ts, and the
+// Content-Security-Policy would block their scripts.
+export const dynamic = "force-dynamic";
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">

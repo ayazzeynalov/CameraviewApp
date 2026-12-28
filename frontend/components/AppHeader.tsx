@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
-import { clearAuthToken } from "@/lib/auth";
+import { logout } from "@/lib/api";
 
 type AppHeaderProps = {
   title: string;
@@ -38,10 +38,16 @@ export default function AppHeader({ title, subtitle, actions, showLogout = true 
   const router = useRouter();
   const pathname = usePathname();
   const navLinks = useNavLinks(pathname);
+  const [logoutFailed, setLogoutFailed] = useState(false);
 
-  function handleLogout(): void {
-    clearAuthToken();
-    router.replace("/login");
+  async function handleLogout(): Promise<void> {
+    try {
+      await logout();
+      router.replace("/login");
+    } catch {
+      // Still signed in, so do not pretend otherwise.
+      setLogoutFailed(true);
+    }
   }
 
   return (
@@ -62,8 +68,8 @@ export default function AppHeader({ title, subtitle, actions, showLogout = true 
           <div className="header-actions">
             {actions}
             {showLogout ? (
-              <button type="button" className="button ghost" onClick={handleLogout}>
-                Logout
+              <button type="button" className="button ghost" onClick={() => void handleLogout()}>
+                {logoutFailed ? "Logout failed, try again" : "Logout"}
               </button>
             ) : null}
           </div>

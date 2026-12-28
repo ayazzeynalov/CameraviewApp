@@ -1,6 +1,6 @@
 import pytest
 
-from app.core.metrics import record_camera_check
+from app.core.metrics import REQUESTS, record_camera_check
 
 
 def metric_lines(client, name):
@@ -26,6 +26,7 @@ def test_failed_logins_have_the_name_the_alert_looks_for(client):
 
 def test_unknown_addresses_share_one_series(client):
     # Otherwise a scanner could fill the memory of Prometheus with made-up addresses.
+    REQUESTS.clear()
     for path in ("/api/one", "/api/two", "/wp-login.php"):
         client.get(path)
 
