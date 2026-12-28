@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "scripts": {
     "test": "playwright test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "browser": "playwright install --no-shell chromium",
+    "browser:ci": "playwright install --with-deps --no-shell chromium"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
