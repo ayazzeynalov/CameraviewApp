@@ -15,6 +15,12 @@ clean_up() {
 }
 trap clean_up EXIT
 
+# The network rules take a few seconds to include a new pod.
+for attempt in $(seq 1 30); do
+  pg_isready -q && break
+  sleep 2
+done
+
 pg_dump --format=custom --file="$name.part"
 
 dropdb --if-exists --force "$check" 2>/dev/null
